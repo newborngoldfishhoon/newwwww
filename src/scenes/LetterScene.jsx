@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { createDetailedSanta } from '../three/SantaModel';
+import { createCozyRoomBackdrop } from '../three/CozyRoomBackdrop';
 import { audioEngine } from '../utils/audioEngine';
 import { speakAsSanta, stopSantaVoice } from '../utils/santaVoice';
 
@@ -55,25 +56,24 @@ export default function LetterScene({
     if (!container) return undefined;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#130b0d');
-    scene.fog = new THREE.FogExp2('#130b0d', 0.055);
+    scene.background = new THREE.Color('#21130f');
+    scene.fog = new THREE.FogExp2('#21130f', 0.028);
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 60);
     camera.position.set(0, 1.85, 5.4);
-    camera.lookAt(0, 1.5, 0);
+    camera.lookAt(0, 1.5, -0.3);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.22;
     container.appendChild(renderer.domElement);
 
-    const warmLight = new THREE.PointLight('#ffcc84', 12, 16);
-    warmLight.position.set(-2.4, 3.2, 3.2);
-    scene.add(warmLight, new THREE.HemisphereLight('#ffe0b2', '#1d1012', 0.85));
+    const room = createCozyRoomBackdrop(scene, { fireplaceX: -2.6, treeX: 2.9 });
 
     const santa = createDetailedSanta();
-    santa.group.position.set(-1.75, 0, -1.2);
+    santa.group.position.set(-1.55, 0, -0.65);
     santa.group.rotation.y = 0.45;
     scene.add(santa.group);
 
@@ -104,9 +104,10 @@ export default function LetterScene({
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
+      room.update(elapsed);
       santa.update(elapsed, {
         speaking: speakingRef.current,
-        reaching: stageRef.current === 'envelope' ? 0.5 : 0,
+        searching: stageRef.current === 'envelope' ? 0.35 : 0,
       });
 
       const arr = pGeo.attributes.position.array;

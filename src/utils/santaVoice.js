@@ -73,9 +73,10 @@ export function stopSantaVoice() {
 export function speakAsSanta(text, callbacks = {}) {
   const {
     muted = false,
-    rate = 0.88,
-    pitch = 0.94,
-    volume = 0.95,
+    rate = 0.94,
+    pitch = 1.02,
+    volume = 0.98,
+    excited = false,
     onStart,
     onSegment,
     onParagraph,
@@ -108,8 +109,14 @@ export function speakAsSanta(text, callbacks = {}) {
     const utterance = new SpeechSynthesisUtterance(segment.text);
     const voice = pickWarmElderVoice();
     if (voice) utterance.voice = voice;
-    utterance.rate = rate;
-    utterance.pitch = pitch;
+
+    // Add gentle natural expressiveness across sentences so Santa sounds lively & warm
+    const isExclaim = /!/.test(segment.text);
+    const isQuestion = /\?/.test(segment.text);
+    const baseRate = excited ? Math.max(rate, 0.97) : rate;
+    const basePitch = excited ? Math.max(pitch, 1.05) : pitch;
+    utterance.rate = isExclaim ? Math.min(1.06, baseRate + 0.04) : baseRate;
+    utterance.pitch = isExclaim ? Math.min(1.12, basePitch + 0.05) : isQuestion ? Math.min(1.1, basePitch + 0.03) : basePitch;
     utterance.volume = volume;
 
     utterance.onstart = () => {
@@ -121,8 +128,8 @@ export function speakAsSanta(text, callbacks = {}) {
 
     utterance.onend = () => {
       if (sessionId !== activeSessionId) return;
-      // Gentle natural pause between sentences
-      window.setTimeout(() => speakNext(index + 1), 170);
+      // Snappy cheerful cadence when excited, gentle contemplative cadence otherwise
+      window.setTimeout(() => speakNext(index + 1), excited ? 95 : 150);
     };
 
     utterance.onerror = (event) => {

@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { createDetailedSanta } from '../three/SantaModel';
-import { getWoodTexture, getVelvetTexture } from '../utils/proceduralTextures';
+import { createCozyRoomBackdrop } from '../three/CozyRoomBackdrop';
 import { speakAsSanta, stopSantaVoice } from '../utils/santaVoice';
 
 const GREETING_TEXT =
-  'Merry Christmas, my friend. Come closer by the warm fire. I have traveled across the snowy mountains tonight, and I have brought some very special gifts just for you.';
+  'Ho ho ho! Merry Christmas, my friend! Oh, it feels wonderful to come inside by this crackling fire. I have packed my bag with some very special surprises just for you—are you ready to see what I brought?';
 
 export default function SantaGreetingScene({ muted, onOpenGifts }) {
   const mountRef = useRef(null);
@@ -21,63 +21,27 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
     if (!container) return undefined;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#140d0c');
-    scene.fog = new THREE.FogExp2('#160d0b', 0.04);
+    scene.background = new THREE.Color('#21130f');
+    scene.fog = new THREE.FogExp2('#21130f', 0.025);
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
-    camera.position.set(0.25, 1.95, 5.1);
-    camera.lookAt(0, 1.45, 0);
+    camera.position.set(0.25, 2.0, 5.4);
+    camera.lookAt(0, 1.45, -0.4);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.24;
     container.appendChild(renderer.domElement);
 
-    // Warm hearth studio backdrop
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(18, 18),
-      new THREE.MeshStandardMaterial({ map: getWoodTexture('walnut'), color: '#452818', roughness: 0.7 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const rug = new THREE.Mesh(
-      new THREE.CircleGeometry(2.8, 36),
-      new THREE.MeshStandardMaterial({ map: getVelvetTexture('#6e1520'), roughness: 0.88 })
-    );
-    rug.rotation.x = -Math.PI / 2;
-    rug.position.y = 0.01;
-    rug.receiveShadow = true;
-    scene.add(rug);
-
-    // Subtle warm pine & fairy bokeh background
-    const backWall = new THREE.Mesh(
-      new THREE.PlaneGeometry(20, 12),
-      new THREE.MeshStandardMaterial({ color: '#1b1110', roughness: 0.92 })
-    );
-    backWall.position.set(0, 5, -4.5);
-    scene.add(backWall);
-
-    // Lighting: warm fireplace key + cool window moonlight rim + soft fill
-    const keyLight = new THREE.SpotLight('#ffd098', 42, 18, Math.PI / 4, 0.55);
-    keyLight.position.set(-2.8, 4.2, 4.2);
-    keyLight.castShadow = true;
-    scene.add(keyLight);
-
-    const rimLight = new THREE.PointLight('#8ab8f0', 12, 12);
-    rimLight.position.set(3.0, 2.9, -1.8);
-    scene.add(rimLight);
-
-    const warmFill = new THREE.HemisphereLight('#ffe0b5', '#2a1815', 0.85);
-    scene.add(warmFill);
+    // Cozy fireplace, flickering flames, warm hearth & Christmas tree
+    const room = createCozyRoomBackdrop(scene, { fireplaceX: -2.45, treeX: 2.85 });
 
     // Detailed 3D Santa
     const santa = createDetailedSanta();
-    santa.group.position.set(0.15, 0, 0);
+    santa.group.position.set(0.2, 0, 0.25);
     scene.add(santa.group);
 
     const clock = new THREE.Clock();
@@ -86,13 +50,14 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
+      room.update(elapsed);
       santa.update(elapsed, {
         speaking: speakingRef.current,
         waving: wavingRef.current,
       });
 
       camera.position.x = 0.22 + Math.sin(elapsed * 0.4) * 0.14;
-      camera.lookAt(0, 1.52, 0);
+      camera.lookAt(0, 1.52, -0.35);
       renderer.render(scene, camera);
     };
     animate();
@@ -121,6 +86,7 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
     const voiceTimer = window.setTimeout(() => {
       speakAsSanta(GREETING_TEXT, {
         muted,
+        excited: true,
         onStart: () => setSpeaking(true),
         onEnd: () => setSpeaking(false),
         onError: () => setSpeaking(false),
@@ -139,6 +105,7 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
     window.setTimeout(() => setWaving(false), 2400);
     speakAsSanta(GREETING_TEXT, {
       muted,
+      excited: true,
       onStart: () => setSpeaking(true),
       onEnd: () => setSpeaking(false),
       onError: () => setSpeaking(false),
@@ -153,7 +120,7 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
       <div className="santa-dialogue-dock">
         <div className="dialogue-glass">
           <p className="dialogue-speech">
-            “Merry Christmas, my friend. Come closer by the warm fire—I have brought some very special gifts just for you.”
+            “Ho ho ho! Merry Christmas, my friend! Come sit by the fire—I have packed some wonderful surprises just for you!”
           </p>
           <div className="dialogue-actions">
             <button type="button" className="ghost-pill-btn" onClick={replayVoice}>

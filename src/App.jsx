@@ -21,6 +21,7 @@ import FinaleScene from './scenes/FinaleScene';
 const TOTAL_SCREENS = 13;
 
 const STORAGE_KEY = 'christmas-midnight-surprise-v2';
+const OPENED_KEY = 'christmas-midnight-opened-v2';
 
 function createInitialGiftData() {
   return {
@@ -39,7 +40,15 @@ export default function App() {
   const [screenIndex, setScreenIndex] = useState(0);
   const [hasStarted, setHasStarted] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [openedGifts, setOpenedGifts] = useState(() => GIFTS_CATALOG.map(() => false));
+  const [openedGifts, setOpenedGifts] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(OPENED_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length === GIFTS_CATALOG.length) return saved;
+    } catch {
+      // Ignore storage error
+    }
+    return GIFTS_CATALOG.map(() => false);
+  });
   const [letterState, setLetterState] = useState({ opened: false, revealedAll: false });
   const [giftData, setGiftData] = useState(() => {
     try {
@@ -56,10 +65,11 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(giftData));
+      localStorage.setItem(OPENED_KEY, JSON.stringify(openedGifts));
     } catch {
       // Ignore quota errors
     }
-  }, [giftData]);
+  }, [giftData, openedGifts]);
 
   useEffect(() => {
     audioEngine.setMuted(muted);
@@ -131,6 +141,7 @@ export default function App() {
           giftIndex={gIdx}
           totalGifts={GIFTS_CATALOG.length}
           isOpened={openedGifts[gIdx]}
+          muted={muted}
           onMarkOpened={handleMarkOpened}
           appState={giftData}
           updateAppState={updateGiftState}

@@ -245,7 +245,7 @@ export function createDetailedSanta() {
   bagGroup.add(bagRim);
   santa.add(bagGroup);
 
-  function update(elapsed, { speaking = false, reaching = 0, waving = false } = {}) {
+  function update(elapsed, { speaking = false, searching = 0, pulling = 0, waving = false } = {}) {
     // Gentle breathing
     const breath = Math.sin(elapsed * 1.9);
     torso.scale.set(1 + breath * 0.012, 1, 1 + breath * 0.014);
@@ -257,34 +257,62 @@ export function createDetailedSanta() {
     leftEye.scale.y = blink;
     rightEye.scale.y = blink;
 
-    // Gentle head warmth & speech movement
-    if (speaking) {
-      beardGroup.position.y = -0.09 - Math.abs(Math.sin(elapsed * 11.5)) * 0.045;
-      headGroup.rotation.x = Math.sin(elapsed * 3.1) * 0.05;
-      headGroup.rotation.y = Math.sin(elapsed * 1.7) * 0.08;
+    // Head animation: peering intently into his red bag when searching, or cheerful nods while speaking
+    if (searching > 0) {
+      const rummage = Math.sin(elapsed * 5.2) * 0.12 + Math.cos(elapsed * 3.1) * 0.07;
+      headGroup.rotation.y = 0.42 * searching + rummage * 0.35;
+      headGroup.rotation.x = 0.34 * searching + Math.sin(elapsed * 4.1) * 0.06;
+      torso.rotation.y = 0.22 * searching;
+      torso.rotation.x = 0.12 * searching;
+      beardGroup.position.y = speaking ? -0.09 - Math.abs(Math.sin(elapsed * 12)) * 0.045 : -0.09;
+    } else if (pulling > 0) {
+      headGroup.rotation.y = 0.42 * (1 - pulling);
+      headGroup.rotation.x = 0.24 * (1 - pulling) - 0.06 * pulling;
+      torso.rotation.y = 0.22 * (1 - pulling);
+      torso.rotation.x = 0.12 * (1 - pulling);
+      beardGroup.position.y = speaking ? -0.09 - Math.abs(Math.sin(elapsed * 12)) * 0.045 : -0.09;
     } else {
-      beardGroup.position.y = -0.09;
-      headGroup.rotation.x = Math.sin(elapsed * 1.1) * 0.025;
-      headGroup.rotation.y = Math.sin(elapsed * 0.65) * 0.05;
+      torso.rotation.y = 0;
+      torso.rotation.x = 0;
+      if (speaking) {
+        beardGroup.position.y = -0.09 - Math.abs(Math.sin(elapsed * 12.5)) * 0.05;
+        headGroup.rotation.x = Math.sin(elapsed * 3.6) * 0.065;
+        headGroup.rotation.y = Math.sin(elapsed * 1.9) * 0.1;
+      } else {
+        beardGroup.position.y = -0.09;
+        headGroup.rotation.x = Math.sin(elapsed * 1.1) * 0.025;
+        headGroup.rotation.y = Math.sin(elapsed * 0.65) * 0.05;
+      }
     }
 
-    // Waving or reaching into the red gift bag
-    if (reaching > 0) {
-      leftArmPivot.rotation.z = -0.45 * reaching;
-      leftArmPivot.rotation.x = -0.55 * reaching;
-      bagGroup.scale.setScalar(1 + 0.06 * Math.sin(elapsed * 6) * reaching);
+    // Natural arm rummaging inside the red bag, lifting out, or greeting wave
+    if (searching > 0) {
+      const dip = Math.sin(elapsed * 6.4) * 0.18 + Math.cos(elapsed * 2.9) * 0.1;
+      leftArmPivot.rotation.z = (-0.52 + dip * 0.5) * searching;
+      leftArmPivot.rotation.x = (-0.78 + dip) * searching;
+      rightArmPivot.rotation.z = 0.36 * searching;
+      rightArmPivot.rotation.x = (-0.48 + Math.sin(elapsed * 4.5) * 0.14) * searching;
+      bagRim.scale.setScalar(1 + 0.18 * searching);
+      bagGroup.rotation.z = Math.sin(elapsed * 5.2) * 0.05 * searching;
+    } else if (pulling > 0) {
+      leftArmPivot.rotation.z = -0.45 + pulling * 0.65;
+      leftArmPivot.rotation.x = -0.82 + pulling * 0.25;
+      rightArmPivot.rotation.z = 0.35 - pulling * 0.15;
+      rightArmPivot.rotation.x = -0.58;
+      bagRim.scale.setScalar(1 + 0.15 * (1 - pulling));
+      bagGroup.rotation.z = 0;
     } else {
       leftArmPivot.rotation.z = Math.sin(elapsed * 1.3) * 0.04;
       leftArmPivot.rotation.x = 0;
-      bagGroup.scale.setScalar(1);
-    }
-
-    if (waving) {
-      rightArmPivot.rotation.z = 2.15 + Math.sin(elapsed * 5.2) * 0.24;
-      rightArmPivot.rotation.x = -0.35;
-    } else {
-      rightArmPivot.rotation.z = -Math.sin(elapsed * 1.2) * 0.04;
-      rightArmPivot.rotation.x = speaking ? -0.32 + Math.sin(elapsed * 3.6) * 0.1 : 0;
+      bagRim.scale.setScalar(1);
+      bagGroup.rotation.z = 0;
+      if (waving) {
+        rightArmPivot.rotation.z = 2.15 + Math.sin(elapsed * 5.2) * 0.24;
+        rightArmPivot.rotation.x = -0.35;
+      } else {
+        rightArmPivot.rotation.z = -Math.sin(elapsed * 1.2) * 0.04;
+        rightArmPivot.rotation.x = speaking ? -0.36 + Math.sin(elapsed * 4.2) * 0.13 : 0;
+      }
     }
   }
 
