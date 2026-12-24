@@ -257,18 +257,18 @@ export function createDetailedSanta() {
     leftEye.scale.y = blink;
     rightEye.scale.y = blink;
 
-    // Head animation: peering intently into his red bag when searching, or cheerful nods while speaking
+    // Head & torso animation: turn toward red bag (-X) and peer inside when searching
     if (searching > 0) {
       const rummage = Math.sin(elapsed * 5.2) * 0.12 + Math.cos(elapsed * 3.1) * 0.07;
-      headGroup.rotation.y = 0.42 * searching + rummage * 0.35;
-      headGroup.rotation.x = 0.34 * searching + Math.sin(elapsed * 4.1) * 0.06;
-      torso.rotation.y = 0.22 * searching;
+      headGroup.rotation.y = -0.45 * searching + rummage * 0.35;
+      headGroup.rotation.x = 0.36 * searching + Math.sin(elapsed * 4.1) * 0.06;
+      torso.rotation.y = -0.26 * searching;
       torso.rotation.x = 0.12 * searching;
       beardGroup.position.y = speaking ? -0.09 - Math.abs(Math.sin(elapsed * 12)) * 0.045 : -0.09;
     } else if (pulling > 0) {
-      headGroup.rotation.y = 0.42 * (1 - pulling);
+      headGroup.rotation.y = -0.45 * (1 - pulling) + 0.12 * pulling;
       headGroup.rotation.x = 0.24 * (1 - pulling) - 0.06 * pulling;
-      torso.rotation.y = 0.22 * (1 - pulling);
+      torso.rotation.y = -0.26 * (1 - pulling);
       torso.rotation.x = 0.12 * (1 - pulling);
       beardGroup.position.y = speaking ? -0.09 - Math.abs(Math.sin(elapsed * 12)) * 0.045 : -0.09;
     } else {

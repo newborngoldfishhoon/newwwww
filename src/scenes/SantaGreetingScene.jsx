@@ -81,25 +81,27 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
     };
   }, []);
 
-  // Speak Santa's warm greeting cleanly on entry; reveal gift CTA once he finishes speaking
+  // Speak Santa's warm greeting cleanly in one go; reveal gift CTA once he finishes speaking
   useEffect(() => {
     const waveTimer = window.setTimeout(() => setWaving(false), 3200);
-    const fallbackTimer = window.setTimeout(() => setSpeechDone(true), 9500);
+    const fallbackTimer = window.setTimeout(() => setSpeechDone(true), 16500);
     const voiceTimer = window.setTimeout(() => {
       speakAsSanta(GREETING_TEXT, {
         muted,
         excited: true,
         onStart: () => setSpeaking(true),
         onEnd: () => {
+          window.clearTimeout(fallbackTimer);
           setSpeaking(false);
           setSpeechDone(true);
         },
         onError: () => {
+          window.clearTimeout(fallbackTimer);
           setSpeaking(false);
           setSpeechDone(true);
         },
       });
-    }, 450);
+    }, 350);
 
     return () => {
       window.clearTimeout(waveTimer);
@@ -109,41 +111,21 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
     };
   }, [muted]);
 
-  const replayVoice = () => {
-    setWaving(true);
-    window.setTimeout(() => setWaving(false), 2400);
-    speakAsSanta(GREETING_TEXT, {
-      muted,
-      excited: true,
-      onStart: () => setSpeaking(true),
-      onEnd: () => setSpeaking(false),
-      onError: () => setSpeaking(false),
-    });
-  };
-
   return (
     <section className="scene-shell santa-greeting-scene">
       <div ref={mountRef} className="webgl-backdrop" aria-hidden="true" />
       <div className="cinematic-vignette soft" aria-hidden="true" />
 
-      <div className="santa-dialogue-dock">
-        <div className="dialogue-glass">
-          <p className="dialogue-speech">
-            “Ho ho ho! Merry Christmas, my friend! Come sit by the fire—I have packed some wonderful surprises just for you!”
-          </p>
-          <div className="dialogue-actions">
-            <button type="button" className="ghost-pill-btn" onClick={replayVoice}>
-              {speaking ? 'Santa is speaking…' : 'Hear Santa Again'}
+      {speechDone && (
+        <div className="santa-dialogue-dock">
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <button type="button" className="gold-primary-btn" onClick={onOpenGifts}>
+              <span>See the First Gift</span>
+              <span aria-hidden="true">→</span>
             </button>
-            {speechDone && (
-              <button type="button" className="gold-primary-btn" onClick={onOpenGifts}>
-                <span>See the First Gift</span>
-                <span aria-hidden="true">→</span>
-              </button>
-            )}
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

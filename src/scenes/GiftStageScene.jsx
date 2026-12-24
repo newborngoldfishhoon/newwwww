@@ -132,6 +132,11 @@ export default function GiftStageScene({
     santa.group.rotation.y = 0.42;
     scene.add(santa.group);
 
+    // Warm golden glow inside Santa's red bag during searching
+    const bagGlow = new THREE.PointLight('#ffd47e', 0, 5);
+    bagGlow.position.set(-2.05, 1.45, 0.2);
+    scene.add(bagGlow);
+
     // Wrapped 3D gift box
     const giftBox = createWrappedGiftBox(gift.palette);
     giftBox.group.position.set(0.65, 0.75, 0.85);
@@ -168,14 +173,16 @@ export default function GiftStageScene({
 
       if (phaseRef.current === 'searching') {
         searchClock += dt;
-        // Phase A (0 - 1.9s): Santa peeks and rummages naturally inside his red bag
-        if (searchClock < 1.9) {
+        // Phase A (0 - 2.3s): Santa looks & rummages naturally inside his red gift bag
+        if (searchClock < 2.3) {
           giftBox.group.visible = false;
+          bagGlow.intensity = 3.5 + Math.sin(elapsed * 7) * 1.4;
           santa.update(elapsed, { searching: 1, speaking: true });
         } else {
-          // Phase B (1.9 - 3.2s): Santa pulls gift box out in an arc onto the pedestal
-          const pullT = Math.min((searchClock - 1.9) / 1.25, 1);
+          // Phase B (2.3 - 3.6s): Santa pulls gift box out in an arc onto the pedestal
+          const pullT = Math.min((searchClock - 2.3) / 1.3, 1);
           const pullEase = 1 - Math.pow(1 - pullT, 3);
+          bagGlow.intensity = (1 - pullEase) * 3.5;
           giftBox.group.visible = true;
           const arcY = Math.sin(pullT * Math.PI) * 0.65;
           giftBox.group.position.set(
@@ -191,6 +198,7 @@ export default function GiftStageScene({
           }
         }
       } else if (phaseRef.current === 'opening' || phaseRef.current === 'revealed' || phaseRef.current === 'opened3d') {
+        bagGlow.intensity = 0;
         giftBox.group.visible = true;
         giftBox.group.position.set(0.65, 0.75, 0.85);
         giftBox.group.scale.setScalar(0.88);
@@ -208,6 +216,7 @@ export default function GiftStageScene({
         santa.update(elapsed, { speaking: phaseRef.current === 'opening' || phaseRef.current === 'revealed' });
       } else {
         // 'wrapped' idle on pedestal
+        bagGlow.intensity = 0;
         giftBox.group.visible = true;
         giftBox.group.position.set(0.65, 0.75, 0.85);
         giftBox.group.scale.setScalar(0.88);
