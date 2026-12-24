@@ -10,23 +10,25 @@ function createStauntonMesh(type, color) {
   const group = new THREE.Group();
   const isWhite = color === 'w';
   const mat = new THREE.MeshStandardMaterial({
-    color: isWhite ? '#fdf8ee' : '#1b212c',
-    emissive: isWhite ? '#211b12' : '#090c12',
-    emissiveIntensity: isWhite ? 0.25 : 0.15,
-    roughness: isWhite ? 0.24 : 0.2,
-    metalness: isWhite ? 0.05 : 0.34,
+    color: isWhite ? '#ffffff' : '#2a374f',
+    emissive: isWhite ? '#332c22' : '#121b2b',
+    emissiveIntensity: isWhite ? 0.3 : 0.42,
+    roughness: isWhite ? 0.2 : 0.16,
+    metalness: isWhite ? 0.04 : 0.42,
   });
   const trimMat = new THREE.MeshStandardMaterial({
-    color: isWhite ? '#d5ad56' : '#8e9bb0',
-    roughness: 0.28,
-    metalness: 0.78,
+    color: isWhite ? '#d9b156' : '#c7d3e6',
+    emissive: isWhite ? '#3d2c0b' : '#2d3748',
+    emissiveIntensity: 0.25,
+    roughness: 0.24,
+    metalness: 0.8,
   });
 
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.1, 20), mat);
   base.position.y = 0.05;
   group.add(base);
 
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.018, 8, 20), trimMat);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.022, 8, 20), trimMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.105;
   group.add(ring);
@@ -157,7 +159,7 @@ export default function ChessGift({ state, onChange }) {
     if (!container) return undefined;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#19212f');
+    scene.background = new THREE.Color('#222c3e');
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 60);
     camera.position.set(0, 7.6, 6.6);
@@ -167,27 +169,30 @@ export default function ChessGift({ state, onChange }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.28;
+    renderer.toneMappingExposure = 1.38;
     container.appendChild(renderer.domElement);
 
-    // Bright 3-point studio lighting so every ivory and charcoal piece pops sharply
-    const key = new THREE.DirectionalLight('#fff5e4', 2.1);
-    key.position.set(-4, 11, 7);
-    const rim = new THREE.DirectionalLight('#b8d7ff', 1.25);
+    // Bright 3-point lighting so every square & every piece pops clearly
+    const key = new THREE.DirectionalLight('#fff8eb', 2.3);
+    key.position.set(-4, 12, 7);
+    const frontFill = new THREE.DirectionalLight('#ffe4c4', 1.25);
+    frontFill.position.set(0, 6, 9);
+    const rim = new THREE.DirectionalLight('#cde2ff', 1.45);
     rim.position.set(5, 8, -7);
-    const fill = new THREE.HemisphereLight('#fff4e0', '#382a24', 1.35);
-    scene.add(key, rim, fill);
+    const fill = new THREE.HemisphereLight('#ffffff', '#4f3a2c', 1.5);
+    scene.add(key, frontFill, rim, fill);
 
-    // Outer walnut board frame
+    // Warm oak outer board frame
     const boardFrame = new THREE.Mesh(
       new THREE.BoxGeometry(7.2, 0.35, 7.2),
-      new THREE.MeshStandardMaterial({ map: getWoodTexture('walnut'), color: '#6b422a', roughness: 0.38 })
+      new THREE.MeshStandardMaterial({ map: getWoodTexture('walnut'), color: '#8f5936', roughness: 0.4 })
     );
     boardFrame.position.y = -0.18;
     scene.add(boardFrame);
 
-    const lightSqMat = new THREE.MeshStandardMaterial({ map: getWoodTexture('maple'), color: '#f3e4c7', roughness: 0.4 });
-    const darkSqMat = new THREE.MeshStandardMaterial({ map: getWoodTexture('walnut'), color: '#824f31', roughness: 0.42 });
+    // High-contrast light ivory & warm caramel-oak squares
+    const lightSqMat = new THREE.MeshStandardMaterial({ color: '#f7edd6', roughness: 0.42 });
+    const darkSqMat = new THREE.MeshStandardMaterial({ color: '#a36b41', roughness: 0.46 });
 
     const squareMeshes = [];
     const highlightRings = {};

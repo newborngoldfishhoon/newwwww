@@ -11,6 +11,7 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
   const mountRef = useRef(null);
   const [speaking, setSpeaking] = useState(false);
   const [waving, setWaving] = useState(true);
+  const [speechDone, setSpeechDone] = useState(muted);
   const speakingRef = useRef(false);
   speakingRef.current = speaking;
   const wavingRef = useRef(true);
@@ -80,21 +81,29 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
     };
   }, []);
 
-  // Speak Santa's warm greeting cleanly on entry
+  // Speak Santa's warm greeting cleanly on entry; reveal gift CTA once he finishes speaking
   useEffect(() => {
     const waveTimer = window.setTimeout(() => setWaving(false), 3200);
+    const fallbackTimer = window.setTimeout(() => setSpeechDone(true), 9500);
     const voiceTimer = window.setTimeout(() => {
       speakAsSanta(GREETING_TEXT, {
         muted,
         excited: true,
         onStart: () => setSpeaking(true),
-        onEnd: () => setSpeaking(false),
-        onError: () => setSpeaking(false),
+        onEnd: () => {
+          setSpeaking(false);
+          setSpeechDone(true);
+        },
+        onError: () => {
+          setSpeaking(false);
+          setSpeechDone(true);
+        },
       });
     }, 450);
 
     return () => {
       window.clearTimeout(waveTimer);
+      window.clearTimeout(fallbackTimer);
       window.clearTimeout(voiceTimer);
       stopSantaVoice();
     };
@@ -126,10 +135,12 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
             <button type="button" className="ghost-pill-btn" onClick={replayVoice}>
               {speaking ? 'Santa is speaking…' : 'Hear Santa Again'}
             </button>
-            <button type="button" className="gold-primary-btn" onClick={onOpenGifts}>
-              <span>See the First Gift</span>
-              <span aria-hidden="true">→</span>
-            </button>
+            {speechDone && (
+              <button type="button" className="gold-primary-btn" onClick={onOpenGifts}>
+                <span>See the First Gift</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

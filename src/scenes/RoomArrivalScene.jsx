@@ -92,18 +92,16 @@ export default function RoomArrivalScene({ muted, onEnterGreeting }) {
     wallRight.position.set(5.85, 3.0, -1.2);
     room.add(wallTop, wallBottom, wallLeft, wallRight);
 
-    // Window wooden frame & slender mullions
+    // Window wooden frame & slender side mullions (keep center glass completely clear for Santa's sleigh!)
     const frameH = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.16, 0.48), darkOak);
     frameH.position.set(0, 4.92, -1.2);
     const frameSill = new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.2, 0.65), darkOak);
     frameSill.position.set(0, 1.02, -1.12);
-    const mullionL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.9, 0.24), darkOak);
-    mullionL.position.set(-1.35, 2.95, -1.2);
+    const mullionL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.9, 0.2), darkOak);
+    mullionL.position.set(-2.35, 2.95, -1.2);
     const mullionR = mullionL.clone();
-    mullionR.position.x = 1.35;
-    const mullionMid = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.08, 0.22), darkOak);
-    mullionMid.position.set(0, 3.1, -1.2);
-    room.add(frameH, frameSill, mullionL, mullionR, mullionMid);
+    mullionR.position.x = 2.35;
+    room.add(frameH, frameSill, mullionL, mullionR);
 
     // Faint warm window glass reflection
     const glass = new THREE.Mesh(
@@ -175,12 +173,16 @@ export default function RoomArrivalScene({ muted, onEnterGreeting }) {
     treeRight.add(treeStar);
     room.add(treeRight);
 
-    // Santa on his realistic Reindeer Sleigh outside the window!
+    // Santa on his realistic Reindeer Sleigh outside the window + dedicated warm moonlight spotlight
     const sleighRig = createReindeerSleigh({ includeSanta: true });
     sleighRig.group.scale.setScalar(0.88);
     sleighRig.group.position.set(-28, 8.2, -16);
     sleighRig.group.rotation.y = -0.18;
     scene.add(sleighRig.group);
+
+    const sleighLight = new THREE.PointLight('#ffe0a8', 16, 22);
+    sleighLight.position.set(-1, 5.2, -6.5);
+    scene.add(sleighLight);
 
     const clock = new THREE.Clock();
     let rafId = 0;
@@ -225,19 +227,35 @@ export default function RoomArrivalScene({ muted, onEnterGreeting }) {
 
       if (sleighT >= 0.98 && !arrivedFlag) {
         arrivedFlag = true;
-        // Santa walks up to the door through the snow, then knocks gently to come inside
+        // Santa walks up to the door through the snow, knocks gently, speaks, then lets user open the door
         footstepsTimer = window.setTimeout(() => {
           audioEngine.playSnowFootsteps(4);
         }, 250);
         knockTimer = window.setTimeout(() => {
           setKnocking(true);
           audioEngine.playDoorKnock(3);
-          setArrived(true);
         }, 2200);
         voiceTimer = window.setTimeout(() => {
           setKnocking(false);
+          let shown = false;
+          const showButton = () => {
+            if (shown) return;
+            shown = true;
+            setArrived(true);
+          };
+          // Safety fallback in case browser speech synthesis is silent/blocked
+          const fallbackTimer = window.setTimeout(showButton, 4200);
           speakAsSanta('Ho ho... anyone awake? May I come inside?', {
             muted: mutedRef.current,
+            excited: true,
+            onEnd: () => {
+              window.clearTimeout(fallbackTimer);
+              showButton();
+            },
+            onError: () => {
+              window.clearTimeout(fallbackTimer);
+              showButton();
+            },
           });
         }, 3050);
       }

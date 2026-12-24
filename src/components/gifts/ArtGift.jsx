@@ -51,17 +51,9 @@ export default function ArtGift({ state, onChange }) {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Warm textured cream sketchbook paper
-      ctx.fillStyle = '#f8f2e4';
+      // Plain blank warm artist paper (no notebook lines)
+      ctx.fillStyle = '#fbf8f0';
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(175, 152, 118, 0.14)';
-      ctx.lineWidth = 1;
-      for (let y = 24; y < h; y += 26) {
-        ctx.beginPath();
-        ctx.moveTo(16, y);
-        ctx.lineTo(w - 16, y);
-        ctx.stroke();
-      }
 
       strokeList.forEach((s) => {
         if (!s.points.length) return;
@@ -70,7 +62,7 @@ export default function ArtGift({ state, onChange }) {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.globalAlpha = b.alpha;
-        ctx.strokeStyle = s.brush === 'eraser' ? '#f8f2e4' : s.color;
+        ctx.strokeStyle = s.brush === 'eraser' ? '#fbf8f0' : s.color;
         ctx.lineWidth = s.size * b.scale;
         ctx.beginPath();
         ctx.moveTo(s.points[0].x * w, s.points[0].y * h);
