@@ -101,6 +101,7 @@ export default function HorrorGift({ state, onChange }) {
   const [ghostFlash, setGhostFlash] = useState(false);
   const [illusionMsg, setIllusionMsg] = useState(null);
   const [crimsonAlert, setCrimsonAlert] = useState(false);
+  const [ambientChill, setAmbientChill] = useState(false);
   const [hiding, setHiding] = useState(false);
   const [nearInteractable, setNearInteractable] = useState(null);
 
@@ -120,6 +121,8 @@ export default function HorrorGift({ state, onChange }) {
     hasKey: Boolean(state?.hasKey),
     musicBoxOpen: Boolean(state?.musicBoxOpen),
     illusionBroken: Boolean(state?.illusionBroken),
+    crate1Open: Boolean(state?.crate1Open),
+    crate2Open: Boolean(state?.crate2Open),
     bookOrder: state?.bookOrder || [2, 0, 3, 1],
     pickedBook: null,
     booksSolved: Boolean(state?.booksSolved),
@@ -143,6 +146,8 @@ export default function HorrorGift({ state, onChange }) {
       hasKey: p.hasKey,
       musicBoxOpen: p.musicBoxOpen,
       illusionBroken: p.illusionBroken,
+      crate1Open: p.crate1Open,
+      crate2Open: p.crate2Open,
       bookOrder: p.bookOrder,
       booksSolved: p.booksSolved,
       clockStep: p.clockStep,
@@ -470,6 +475,174 @@ export default function HorrorGift({ state, onChange }) {
     wraith.visible = false;
     scene.add(wraith);
 
+    // --- PERIPHERAL STALKER ILLUSION ("someone is right nearby") ---
+    const stalker = new THREE.Group();
+    const stalkerMat = new THREE.MeshStandardMaterial({
+      color: '#06080c',
+      roughness: 0.9,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const stBody = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.1, 8), stalkerMat);
+    stBody.position.y = 1.05;
+    const stHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), stalkerMat);
+    stHead.scale.set(0.85, 1.15, 0.85);
+    stHead.position.set(0, 2.16, 0);
+    const stEyeMat = new THREE.MeshBasicMaterial({ color: '#e2e8f0' });
+    const stEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), stEyeMat);
+    stEyeL.position.set(-0.055, 2.19, 0.14);
+    const stEyeR = stEyeL.clone();
+    stEyeR.position.x = 0.055;
+    stalker.add(stBody, stHead, stEyeL, stEyeR);
+    stalker.visible = false;
+    scene.add(stalker);
+
+    // --- FLYING 3D BATS ("chamkadar") ---
+    const batDarkMat = new THREE.MeshStandardMaterial({ color: '#0d0f14', roughness: 0.75 });
+    const batWingMat = new THREE.MeshStandardMaterial({ color: '#1b1822', roughness: 0.8, side: THREE.DoubleSide });
+    const batEyeMat = new THREE.MeshBasicMaterial({ color: '#ff2b3d' });
+    const wingGeo = new THREE.BufferGeometry();
+    wingGeo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([0, 0, 0.06, 0.28, 0.05, 0, 0.18, -0.02, -0.1, 0, 0, -0.05], 3)
+    );
+    wingGeo.setIndex([0, 1, 2, 0, 2, 3]);
+    wingGeo.computeVertexNormals();
+
+    const bats = Array.from({ length: 14 }, (_, idx) => {
+      const bat = new THREE.Group();
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), batDarkMat);
+      torso.scale.set(0.7, 0.7, 1.6);
+      const earL = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.04, 4), batDarkMat);
+      earL.position.set(-0.02, 0.035, 0.05);
+      const earR = earL.clone();
+      earR.position.x = 0.02;
+      const bEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), batEyeMat);
+      bEyeL.position.set(-0.015, 0.012, 0.068);
+      const bEyeR = bEyeL.clone();
+      bEyeR.position.x = 0.015;
+
+      const wingPivotL = new THREE.Group();
+      const wingL = new THREE.Mesh(wingGeo, batWingMat);
+      wingL.scale.x = -1;
+      wingPivotL.add(wingL);
+
+      const wingPivotR = new THREE.Group();
+      const wingR = new THREE.Mesh(wingGeo, batWingMat);
+      wingPivotR.add(wingR);
+
+      bat.add(torso, earL, earR, bEyeL, bEyeR, wingPivotL, wingPivotR);
+      bat.visible = false;
+      scene.add(bat);
+      return {
+        group: bat,
+        wingPivotL,
+        wingPivotR,
+        vel: new THREE.Vector3(),
+        phase: idx * 0.7,
+        activeUntil: 0,
+      };
+    });
+
+    // --- WOODEN BONE CRATES (bones + skull inside, lid bursts open & creature/bats fly out!) ---
+    const crateWoodMat = new THREE.MeshStandardMaterial({ map: getWoodTexture('walnut'), color: '#3b2416', roughness: 0.78 });
+    const boneMat = new THREE.MeshStandardMaterial({ color: '#e8dec8', roughness: 0.58 });
+    const buildBoneCrate = (x, z, rotY, crateId) => {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+      grp.rotation.y = rotY;
+
+      // Open-top wooden crate walls (front wall has slats so bones peek out)
+      const wallBottom = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 0.78), crateWoodMat);
+      wallBottom.position.y = 0.03;
+      const wallBack = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.62, 0.07), crateWoodMat);
+      wallBack.position.set(0, 0.34, -0.355);
+      const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.78), crateWoodMat);
+      wallLeft.position.set(-0.495, 0.34, 0);
+      const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.78), crateWoodMat);
+      wallRight.position.set(0.495, 0.34, 0);
+      const frontLow = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.28, 0.07), crateWoodMat);
+      frontLow.position.set(0, 0.17, 0.355);
+      const frontTopBar = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.1, 0.07), crateWoodMat);
+      frontTopBar.position.set(0, 0.6, 0.355);
+      const innerVoid = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.2, 0.62), hollowMat);
+      innerVoid.position.set(0, 0.16, 0);
+
+      // Skull + crossed bones + ribcage resting inside the crate
+      const bonesGroup = new THREE.Group();
+      bonesGroup.position.set(0, 0.3, 0);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), boneMat);
+      skull.scale.set(0.88, 1.05, 0.98);
+      skull.position.set(-0.14, 0.08, 0.05);
+      skull.rotation.set(-0.25, 0.35, -0.15);
+      const skJaw = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.08, 0.12), boneMat);
+      skJaw.position.set(-0.11, -0.02, 0.12);
+      const skEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), hollowMat);
+      skEyeL.position.set(-0.19, 0.1, 0.17);
+      const skEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), hollowMat);
+      skEyeR.position.set(-0.08, 0.11, 0.18);
+      const skNose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.04, 4), hollowMat);
+      skNose.position.set(-0.13, 0.06, 0.19);
+      bonesGroup.add(skull, skJaw, skEyeL, skEyeR, skNose);
+
+      // Scattered femurs & ribs inside
+      [
+        { pos: [0.22, 0.02, 0.04], rot: [0.2, 0.5, 1.25], len: 0.44 },
+        { pos: [0.16, 0.06, -0.08], rot: [-0.3, -0.6, 1.4], len: 0.48 },
+        { pos: [-0.24, 0.0, -0.12], rot: [0.1, 0.3, 1.35], len: 0.38 },
+        { pos: [0.05, -0.01, 0.14], rot: [0.15, 0.9, 1.5], len: 0.42 },
+      ].forEach((b) => {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, b.len, 8), boneMat);
+        const knobA = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), boneMat);
+        knobA.position.y = b.len * 0.5;
+        const knobB = knobA.clone();
+        knobB.position.y = -b.len * 0.5;
+        const bone = new THREE.Group();
+        bone.add(shaft, knobA, knobB);
+        bone.position.set(...b.pos);
+        bone.rotation.set(...b.rot);
+        bonesGroup.add(bone);
+      });
+
+      const crateGlow = new THREE.PointLight('#9cf5b8', 0.4, 2.2);
+      crateGlow.position.set(0, 0.55, 0.15);
+
+      // Hinged Wooden Lid
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.65, -0.35);
+      const lidPlank = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.07, 0.8), crateWoodMat);
+      lidPlank.position.set(0, 0, 0.36);
+      lidPivot.add(lidPlank);
+
+      // Crawling shadow-bone entity rising out when opened
+      const crawler = new THREE.Group();
+      crawler.position.set(0, 0.2, 0.05);
+      const crSkull = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), boneMat);
+      crSkull.position.y = 0.72;
+      const crEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), pinpointEyeMat);
+      crEyeL.position.set(-0.06, 0.74, 0.16);
+      const crEyeR = crEyeL.clone();
+      crEyeR.position.x = 0.06;
+      const crTorso = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 8), shroudMat);
+      crTorso.position.y = 0.32;
+      [-1, 1].forEach((side) => {
+        const crArm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.018, 0.62, 7), boneMat);
+        crArm.rotation.x = Math.PI / 2 - 0.3;
+        crArm.position.set(side * 0.24, 0.55, 0.28);
+        crawler.add(crArm);
+      });
+      crawler.add(crSkull, crEyeL, crEyeR, crTorso);
+      crawler.visible = false;
+
+      grp.add(wallBottom, wallBack, wallLeft, wallRight, frontLow, frontTopBar, innerVoid, bonesGroup, crateGlow, lidPivot, crawler);
+      register(grp, crateId, null, new THREE.Vector3(x, 0.5, z), [1.45, 1.4, 1.25]);
+      scene.add(grp);
+      return { grp, lidPivot, bonesGroup, crateGlow, crawler, burstUntil: 0, pos: new THREE.Vector3(x, 0.5, z) };
+    };
+
+    const boneCrate1 = buildBoneCrate(-2.35, -4.9, 0.42, 'boneCrate1');
+    const boneCrate2 = buildBoneCrate(2.35, -20.8, -0.45, 'boneCrate2');
+
     const sanctDoor = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.3, 0.24), goldMat);
     sanctDoor.position.set(0, 1.65, -56);
     scene.add(sanctDoor);
@@ -503,6 +676,59 @@ export default function HorrorGift({ state, onChange }) {
 
     let scareLungeUntil = 0;
     let scareLungePos = new THREE.Vector3();
+    let stalkerMode = null; // 'peek' | 'dart' | null
+    let stalkerUntil = 0;
+    let stalkerOrigin = new THREE.Vector3();
+    let stalkerTarget = new THREE.Vector3();
+
+    const triggerBats = (originVec) => {
+      audioEngine.ensureContext();
+      audioEngine.playHorrorCue('bats');
+      const now = clock.getElapsedTime();
+      const p = playerRef.current;
+      const ox = originVec ? originVec.x : p.x - Math.sin(p.yaw) * 4.5;
+      const oy = originVec ? originVec.y : 2.5;
+      const oz = originVec ? originVec.z : p.z - Math.cos(p.yaw) * 4.5;
+
+      bats.forEach((b, idx) => {
+        b.group.visible = true;
+        b.group.position.set(
+          ox + (Math.random() - 0.5) * 0.45,
+          oy + (Math.random() - 0.5) * 0.25,
+          oz + (Math.random() - 0.5) * 0.45
+        );
+        // Fly out toward & past the player wildly
+        const dirX = p.x - ox + (Math.random() - 0.5) * 3.8;
+        const dirZ = p.z - oz + (Math.random() - 0.5) * 3.2;
+        const len = Math.max(0.4, Math.hypot(dirX, dirZ));
+        const spd = 4.6 + (idx % 4) * 1.1;
+        b.vel.set((dirX / len) * spd, 1.1 + Math.random() * 1.6, (dirZ / len) * spd);
+        b.activeUntil = now + 2.3 + (idx % 3) * 0.25;
+      });
+    };
+
+    const triggerIllusionPresence = (mode = 'peek') => {
+      const now = clock.getElapsedTime();
+      const p = playerRef.current;
+      stalkerMode = mode;
+      audioEngine.playHorrorCue('whisper');
+      setAmbientChill(true);
+      window.setTimeout(() => setAmbientChill(false), 950);
+
+      if (mode === 'dart') {
+        const dz = p.z - Math.cos(p.yaw) * 7.5;
+        const fromLeft = Math.random() > 0.5;
+        stalkerOrigin.set(fromLeft ? -2.9 : 2.9, 0, dz);
+        stalkerTarget.set(fromLeft ? 2.9 : -2.9, 0, dz);
+        stalkerUntil = now + 1.15;
+      } else {
+        const side = Math.random() > 0.5 ? 2.9 : -2.9;
+        const pz = p.z - Math.cos(p.yaw) * 6.2;
+        stalkerOrigin.set(side, 0, pz);
+        stalkerTarget.set(side * 1.35, 0, pz);
+        stalkerUntil = now + 3.4;
+      }
+    };
 
     const triggerScare = (illusionText = null) => {
       audioEngine.ensureContext();
@@ -519,14 +745,39 @@ export default function HorrorGift({ state, onChange }) {
       }, 1350);
     };
 
+    const openBoneCrate = (crateNum) => {
+      const pr = progressRef.current;
+      const now = clock.getElapsedTime();
+      const crateObj = crateNum === 1 ? boneCrate1 : boneCrate2;
+      const wasOpen = crateNum === 1 ? pr.crate1Open : pr.crate2Open;
+      if (crateNum === 1) pr.crate1Open = true;
+      else pr.crate2Open = true;
+
+      audioEngine.ensureContext();
+      audioEngine.playHorrorCue('crate');
+      crateObj.burstUntil = now + 1.4;
+      triggerBats(new THREE.Vector3(crateObj.pos.x, 0.72, crateObj.pos.z));
+      if (!wasOpen) {
+        window.setTimeout(() => {
+          triggerScare();
+        }, 260);
+        saveProgress();
+      }
+    };
+
     const handleInteract = (id, payload) => {
       audioEngine.ensureContext();
       const pr = progressRef.current;
 
       if (id === 'painting' && !pr.paintingSlid) {
         pr.paintingSlid = true;
+        triggerBats(new THREE.Vector3(-3.1, 2.0, -1.8));
         triggerScare();
         saveProgress();
+      } else if (id === 'boneCrate1') {
+        openBoneCrate(1);
+      } else if (id === 'boneCrate2') {
+        openBoneCrate(2);
       } else if (id === 'rug' && !pr.rugPulled) {
         audioEngine.playHorrorCue('creak');
         pr.rugPulled = true;
@@ -537,12 +788,14 @@ export default function HorrorGift({ state, onChange }) {
         saveProgress();
       } else if (id === 'musicBox' && pr.hasKey && !pr.musicBoxOpen) {
         audioEngine.playHorrorCue('musicbox');
+        triggerBats(new THREE.Vector3(0, 2.6, -7.8));
         pr.musicBoxOpen = true;
         unlockChit(2);
       } else if (id === 'illusionPortal' && !pr.illusionBroken) {
         pr.illusionBroken = true;
         playerRef.current.yaw += 0.65;
-        triggerScare('An illusion! Beware the false blue light…');
+        triggerIllusionPresence('dart');
+        triggerScare();
         saveProgress();
       } else if (id === 'book' && pr.musicBoxOpen && !pr.booksSolved) {
         const slotIdx = pr.bookOrder.indexOf(payload);
@@ -671,6 +924,8 @@ export default function HorrorGift({ state, onChange }) {
     let raf = 0;
     let lastStep = 0;
     let nextStorm = 4.5;
+    let nextIllusion = 5.5;
+    let nextAmbientBats = 12.5;
     let stormBurst = 0;
     let huntTimer = 4.5;
     let huntLeft = 0;
@@ -693,6 +948,78 @@ export default function HorrorGift({ state, onChange }) {
       libDoorPivot.rotation.y = THREE.MathUtils.lerp(libDoorPivot.rotation.y, pr.musicBoxOpen ? -1.4 : 0, 0.06);
       secretDoorPivot.rotation.y = THREE.MathUtils.lerp(secretDoorPivot.rotation.y, pr.booksSolved ? -1.4 : 0, 0.06);
       atticDoorPivot.rotation.y = THREE.MathUtils.lerp(atticDoorPivot.rotation.y, stageRef.current === 'chase' ? -1.5 : 0, 0.08);
+
+      // Animate Bone Crates (open lid + rising bone crawler entity)
+      [
+        { obj: boneCrate1, isOpen: pr.crate1Open },
+        { obj: boneCrate2, isOpen: pr.crate2Open },
+      ].forEach(({ obj, isOpen }) => {
+        obj.lidPivot.rotation.x = THREE.MathUtils.lerp(obj.lidPivot.rotation.x, isOpen ? -1.82 : 0, 0.14);
+        obj.crateGlow.intensity = isOpen ? 1.4 + Math.sin(elapsed * 7) * 0.4 : 0.28;
+        if (elapsed < obj.burstUntil) {
+          const prog = 1 - (obj.burstUntil - elapsed) / 1.4;
+          obj.crawler.visible = true;
+          obj.crawler.position.y = 0.2 + Math.sin(prog * Math.PI) * 1.35;
+          obj.crawler.position.z = 0.05 + prog * 0.7;
+          obj.crawler.rotation.y = Math.sin(elapsed * 22) * 0.25;
+        } else {
+          obj.crawler.visible = false;
+        }
+      });
+
+      // Trigger Bone Crate automatically if player walks close without clicking!
+      if (stageRef.current === 'explore') {
+        if (!pr.crate1Open && Math.hypot(boneCrate1.pos.x - p.x, boneCrate1.pos.z - p.z) < 2.6) {
+          openBoneCrate(1);
+        } else if (pr.booksSolved && !pr.crate2Open && Math.hypot(boneCrate2.pos.x - p.x, boneCrate2.pos.z - p.z) < 2.6) {
+          openBoneCrate(2);
+        }
+      }
+
+      // Animate 14 Flying Bats
+      bats.forEach((b) => {
+        if (elapsed < b.activeUntil) {
+          b.group.visible = true;
+          b.group.position.x += b.vel.x * dt;
+          b.group.position.y += (b.vel.y + Math.sin(elapsed * 12 + b.phase) * 0.8) * dt;
+          b.group.position.z += b.vel.z * dt;
+          b.group.lookAt(b.group.position.clone().add(b.vel));
+          const flap = Math.sin(elapsed * 28 + b.phase) * 0.92;
+          b.wingPivotL.rotation.z = flap;
+          b.wingPivotR.rotation.z = -flap;
+        } else {
+          b.group.visible = false;
+        }
+      });
+
+      // Animate "Someone is nearby" peripheral stalker illusion
+      if (stageRef.current === 'explore' && elapsed > nextIllusion) {
+        nextIllusion = elapsed + 7.5 + Math.random() * 5.5;
+        triggerIllusionPresence(Math.random() > 0.45 ? 'dart' : 'peek');
+      }
+      if (stageRef.current === 'explore' && elapsed > nextAmbientBats) {
+        nextAmbientBats = elapsed + 13 + Math.random() * 7;
+        triggerBats(null);
+      }
+
+      if (elapsed < stalkerUntil && stalkerMode) {
+        stalker.visible = true;
+        if (stalkerMode === 'dart') {
+          const tDart = 1 - (stalkerUntil - elapsed) / 1.15;
+          stalker.position.lerpVectors(stalkerOrigin, stalkerTarget, tDart);
+          stalker.position.y = Math.sin(tDart * Math.PI * 3) * 0.08;
+          stalker.lookAt(stalkerTarget);
+        } else {
+          stalker.position.copy(stalkerOrigin);
+          stalker.lookAt(p.x, 0, p.z);
+          // Vanish abruptly when player spots or approaches it!
+          if (Math.hypot(p.x - stalker.position.x, p.z - stalker.position.z) < 4.5) {
+            stalkerUntil = 0;
+          }
+        }
+      } else {
+        stalker.visible = false;
+      }
 
       pr.bookOrder.forEach((bookId, slotIdx) => {
         const bm = bookMeshes[bookId];
@@ -725,6 +1052,7 @@ export default function HorrorGift({ state, onChange }) {
           if (sp.id === 'rug' && pr.rugPulled) return;
           if (sp.id === 'key' && (!pr.rugPulled || pr.hasKey)) return;
           if (sp.id === 'musicBox' && (!pr.hasKey || pr.musicBoxOpen)) return;
+          if (sp.id === 'boneCrate2' && !pr.booksSolved) return;
           if (sp.id === 'illusionPortal' && (!pr.musicBoxOpen || pr.illusionBroken || pr.booksSolved)) return;
           if (sp.id === 'book' && (!pr.musicBoxOpen || pr.booksSolved)) return;
           if (sp.id === 'clock' && (!pr.booksSolved || pr.clockStep >= 3)) return;
@@ -856,6 +1184,8 @@ export default function HorrorGift({ state, onChange }) {
             hasKey: false,
             musicBoxOpen: false,
             illusionBroken: false,
+            crate1Open: false,
+            crate2Open: false,
             bookOrder: [2, 0, 3, 1],
             pickedBook: null,
             booksSolved: false,
@@ -882,7 +1212,11 @@ export default function HorrorGift({ state, onChange }) {
         style={{
           height: '100%',
           borderRadius: '18px',
-          boxShadow: crimsonAlert ? 'inset 0 0 60px rgba(239, 68, 68, 0.7)' : undefined,
+          boxShadow: crimsonAlert
+            ? 'inset 0 0 60px rgba(239, 68, 68, 0.7)'
+            : ambientChill
+            ? 'inset 0 0 75px rgba(148, 197, 255, 0.45)'
+            : undefined,
         }}
         aria-label="Haunted House 3D Adventure"
       />

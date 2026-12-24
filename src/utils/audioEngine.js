@@ -396,6 +396,73 @@ class ChristmasAudioEngine {
       this.playTone(720, 0.28, 0.09, 'sine', 0.18);
     } else if (type === 'warmth') {
       [261.63, 329.63, 392.0, 523.25, 659.25, 783.99].forEach((f, i) => this.playTone(f, 1.6, 0.065, 'triangle', i * 0.1));
+    } else if (type === 'bats') {
+      // Rapid leathery wing flaps + high-pitched bat screeches
+      for (let i = 0; i < 8; i++) {
+        const delay = i * 0.065 + Math.random() * 0.03;
+        const chirpStart = 2600 + Math.random() * 1400;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(chirpStart, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(1150, now + delay + 0.09);
+        g.gain.setValueAtTime(0.055, now + delay);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.1);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.11);
+      }
+      const fDur = 0.75;
+      const fBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * fDur), ctx.sampleRate);
+      const ch = fBuf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) {
+        const flapEnv = Math.pow(Math.sin((i / ctx.sampleRate) * 28 * Math.PI), 2);
+        ch[i] = (Math.random() * 2 - 1) * flapEnv * Math.exp(-i / (ctx.sampleRate * 0.45));
+      }
+      const fSrc = ctx.createBufferSource();
+      fSrc.buffer = fBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 620;
+      const fg = ctx.createGain();
+      fg.gain.setValueAtTime(0.24, now);
+      fg.gain.exponentialRampToValueAtTime(0.001, now + fDur);
+      fSrc.connect(bp);
+      bp.connect(fg);
+      fg.connect(this.masterGain);
+      fSrc.start(now);
+    } else if (type === 'whisper') {
+      // Breathy eerie whisper + cold spectral sub-drone
+      const wDur = 0.9;
+      const wBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * wDur), ctx.sampleRate);
+      const ch = wBuf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) {
+        const t = i / ctx.sampleRate;
+        const env = Math.sin((t / wDur) * Math.PI);
+        ch[i] = (Math.random() * 2 - 1) * env * 0.65;
+      }
+      const wSrc = ctx.createBufferSource();
+      wSrc.buffer = wBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400, now);
+      bp.frequency.linearRampToValueAtTime(2200, now + 0.45);
+      bp.frequency.linearRampToValueAtTime(900, now + 0.9);
+      bp.Q.value = 3.2;
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.14, now);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + wDur);
+      wSrc.connect(bp);
+      bp.connect(wg);
+      wg.connect(this.masterGain);
+      wSrc.start(now);
+      this.playTone(62, 0.85, 0.08, 'sine', 0);
+    } else if (type === 'crate') {
+      // Heavy wooden crate lid slam + rattling dry bones
+      this.playTone(86, 0.24, 0.34, 'sawtooth', 0);
+      this.playTone(54, 0.3, 0.28, 'sine', 0.03);
+      [640, 920, 1280, 760].forEach((f, idx) => this.playTone(f, 0.07, 0.07, 'square', 0.05 + idx * 0.045));
     }
   }
 
