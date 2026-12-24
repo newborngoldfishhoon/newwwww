@@ -352,8 +352,20 @@ class ChristmasAudioEngine {
       this.playTone(42, 0.35, 0.26, 'sine', 0.02);
     } else if (type === 'flash') {
       [880, 1174.66, 1567.98].forEach((f, i) => this.playTone(f, 0.45, 0.07, 'triangle', i * 0.04));
+    } else if (type === 'jumpscare') {
+      // Sudden non-graphic horror sting + sub bass drop
+      [110, 116.54, 233.08, 311.13, 622.25].forEach((f) => this.playTone(f, 0.75, 0.11, 'sawtooth', 0));
+      this.playTone(55, 0.65, 0.35, 'sine', 0);
+    } else if (type === 'musicbox') {
+      // Eerie antique music box lullaby notes
+      const notes = [659.25, 622.25, 659.25, 493.88, 587.33, 523.25, 440];
+      notes.forEach((f, i) => this.playTone(f, 0.55, 0.06, 'sine', i * 0.36));
+    } else if (type === 'unlock') {
+      this.playTone(320, 0.1, 0.12, 'triangle', 0);
+      this.playTone(480, 0.14, 0.12, 'triangle', 0.09);
+      this.playTone(720, 0.28, 0.09, 'sine', 0.18);
     } else if (type === 'warmth') {
-      [261.63, 329.63, 392.0, 523.25, 659.25].forEach((f, i) => this.playTone(f, 1.5, 0.06, 'triangle', i * 0.09));
+      [261.63, 329.63, 392.0, 523.25, 659.25, 783.99].forEach((f, i) => this.playTone(f, 1.6, 0.065, 'triangle', i * 0.1));
     }
   }
 
