@@ -1787,3 +1787,351 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Midnight Mystery Multi-Chapter Horror Adventure */
+.mystery-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.mystery-shell.scare-shake {
+  animation: scareShake 0.38s ease 2;
+}
+
+.mystery-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chapter-pip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+}
+
+.chapter-pip.active {
+  border-color: var(--gold);
+  background: rgba(228, 193, 122, 0.18);
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.chapter-pip.done {
+  border-color: rgba(46, 229, 157, 0.4);
+  color: #86efac;
+}
+
+.mystery-stage-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mystery-room-card {
+  position: relative;
+  padding: 18px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 20%, #151d2e 0%, #090e18 100%);
+  border: 1px solid rgba(228, 193, 122, 0.24);
+  overflow: hidden;
+}
+
+.flashlight-mask {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 230px at var(--lx, 50%) var(--ly, 50%),
+    rgba(255, 232, 180, 0.12) 0%,
+    rgba(5, 8, 16, 0.35) 55%,
+    rgba(3, 5, 10, 0.68) 100%
+  );
+}
+
+.mystery-room-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mystery-story {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.5;
+  color: #eee2ca;
+}
+
+.puzzle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.tactile-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(12, 18, 30, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tactile-box strong {
+  font-size: 13px;
+  color: var(--gold);
+}
+
+.clue-reveal {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(228, 193, 122, 0.12);
+  border: 1px solid rgba(228, 193, 122, 0.35);
+  font-size: 13px;
+  line-height: 1.45;
+  color: #fff3d6;
+}
+
+.book-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.book-spine {
+  padding: 9px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(228, 193, 122, 0.3);
+  background: linear-gradient(135deg, #4b1d24, #2b1218);
+  color: #f4ebd8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.book-spine.selected {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(255, 224, 154, 0.45);
+}
+
+.book-spine.solved {
+  border-color: #34e89e;
+  background: linear-gradient(135deg, #174c37, #0e2e22);
+}
+
+.mystery-input {
+  flex: 1;
+  min-width: 120px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 193, 122, 0.35);
+  background: rgba(6, 10, 18, 0.8);
+  color: var(--cream);
+  font-size: 13px;
+}
+
+.mirror-wrapper {
+  position: relative;
+  width: 100%;
+  height: 132px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #758ba3;
+}
+
+.mirror-underlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #2a394f 0%, #101824 100%);
+  color: #bfe0ff;
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+}
+
+.mirror-canvas {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.tumbler-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tumbler-dial {
+  width: 46px;
+  height: 54px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 193, 122, 0.55);
+  background: linear-gradient(180deg, #3c2b16, #1f160b);
+  color: var(--gold-bright);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* Chase Sequence */
+.chase-arena {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: radial-gradient(circle at top, #1f1421 0%, #090c14 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  touch-action: pan-y;
+}
+
+.chase-arena.crimson-alert {
+  border-color: #ef4444;
+  background: radial-gradient(circle at top, #451018 0%, #12080c 100%);
+  box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.35);
+}
+
+.chase-arena.is-hiding {
+  background: #05070c;
+  border-color: #34d399;
+}
+
+.chase-track {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  height: 120px;
+}
+
+.chase-lane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+.chase-lane.player-here {
+  background: rgba(228, 193, 122, 0.12);
+  border-color: var(--gold);
+}
+
+.debris-block {
+  position: absolute;
+  top: 10px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.25);
+  border: 1px solid #ef4444;
+  color: #fecaca;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.player-marker {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.chase-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.deadbolt-box {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(228, 193, 122, 0.1);
+  border: 1px solid var(--gold);
+}
+
+/* Ghost Jump Scare Overlay */
+.ghost-scare-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  background: radial-gradient(circle, rgba(16, 22, 36, 0.92) 0%, rgba(4, 6, 12, 0.96) 100%);
+  text-align: center;
+  animation: sceneFadeIn 0.18s ease both;
+}
+
+.ghost-scare-overlay.crimson {
+  background: radial-gradient(circle, rgba(68, 10, 18, 0.94) 0%, rgba(12, 3, 5, 0.98) 100%);
+}
+
+.ghost-silhouette {
+  width: 110px;
+  height: 150px;
+  border-radius: 55px 55px 18px 18px;
+  background: radial-gradient(circle at 50% 35%, rgba(215, 228, 245, 0.32), rgba(15, 20, 32, 0.92));
+  box-shadow: 0 0 40px rgba(170, 200, 245, 0.25);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 42px;
+}
+
+.ghost-eyes {
+  display: flex;
+  gap: 22px;
+}
+
+.ghost-eyes i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ffd166;
+  box-shadow: 0 0 16px #ffb703;
+}
+
+.ghost-scare-overlay p {
+  max-width: 460px;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  color: #f8eed9;
+}
+
+@keyframes scareShake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-6px, 4px); }
+  50% { transform: translate(6px, -4px); }
+  75% { transform: translate(-4px, -3px); }
+}
+
+@media (max-width: 860px) {
+  .puzzle-grid {
+    grid-template-columns: 1fr;
+  }
+}
