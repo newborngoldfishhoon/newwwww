@@ -274,19 +274,41 @@ export default function LetterScene({
     });
   };
 
+  const breakTimerRef = useRef(null);
+  const autoOpenRef = useRef(null);
+
   const handleBreakSeal = () => {
-    if (stage !== 'envelope') return;
+    if (stageRef.current !== 'envelope') return;
+    window.clearTimeout(autoOpenRef.current);
     audioEngine.ensureContext();
     audioEngine.playWaxBreak();
     stopSantaVoice();
     setStage('breaking');
-    window.setTimeout(() => {
+    breakTimerRef.current = window.setTimeout(() => {
       setStage('unfolded');
       setRevealedCount(1);
       setActivePara(0);
       startNarration(false);
     }, 1250);
   };
+
+  // Automatically break the wax seal & open the envelope after Santa brings it out
+  useEffect(() => {
+    if (stage !== 'envelope') return undefined;
+    autoOpenRef.current = window.setTimeout(() => {
+      handleBreakSeal();
+    }, 900);
+    return () => {
+      window.clearTimeout(autoOpenRef.current);
+    };
+  }, [stage]);
+
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(autoOpenRef.current);
+      window.clearTimeout(breakTimerRef.current);
+    };
+  }, []);
 
   const handleRevealAll = () => {
     setRevealedAll(true);
@@ -314,23 +336,15 @@ export default function LetterScene({
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') handleBreakSeal();
             }}
-            aria-label="Break the red wax seal to open your personal letter"
+            aria-label="Opening your personal letter"
           >
             <div className="envelope-flap-top" />
             <div className="envelope-gold-border" />
-            <div className="envelope-address">
-              <span>To Someone Unforgettable</span>
-              <small>Christmas Eve · Midnight</small>
-            </div>
             <div className="red-wax-seal">
               <span className="seal-half left">♥</span>
               <span className="seal-half right">♥</span>
             </div>
           </div>
-          <button type="button" className="gold-primary-btn" onClick={handleBreakSeal}>
-            <span>Break Wax Seal &amp; Read Letter</span>
-            <span aria-hidden="true">✦</span>
-          </button>
         </div>
       ) : (
         <div className="parchment-stage">

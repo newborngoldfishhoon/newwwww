@@ -2,6 +2,104 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { audioEngine } from '../../../utils/audioEngine';
 
+function createReferencePenguin({ isBack = false } = {}) {
+  const penguin = new THREE.Group();
+
+  // Exact soft periwinkle-cornflower blue plush from reference photo (#6795f5)
+  const bluePlushMat = new THREE.MeshPhysicalMaterial({
+    color: '#6795f5',
+    roughness: 0.9,
+    metalness: 0.0,
+    sheen: 0.95,
+    sheenRoughness: 0.75,
+    sheenColor: new THREE.Color('#bfd6ff'),
+  });
+
+  const whitePlushMat = new THREE.MeshPhysicalMaterial({
+    color: '#fdfbf7',
+    roughness: 0.94,
+    sheen: 0.6,
+    sheenColor: new THREE.Color('#ffffff'),
+  });
+
+  const orangePlushMat = new THREE.MeshStandardMaterial({
+    color: '#f3a134',
+    roughness: 0.7,
+  });
+
+  const eyeLineMat = new THREE.MeshBasicMaterial({ color: '#2b2421' });
+
+  // Plump rounded egg-shaped plush body
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 30, 24), bluePlushMat);
+  body.scale.set(0.98, 1.14, 0.92);
+  body.position.y = 0.64;
+  penguin.add(body);
+
+  // Soft white oval belly
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 20), whitePlushMat);
+  belly.scale.set(0.86, 1.04, 0.52);
+  belly.position.set(0, 0.58, 0.34);
+  penguin.add(belly);
+
+  // Rounded head seamlessly meeting body
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 28, 24), bluePlushMat);
+  head.scale.set(1.04, 0.98, 0.96);
+  head.position.set(0, 1.32, 0.03);
+  penguin.add(head);
+
+  // 3 tiny cute fluffy feather tufts on crown (just like reference photo)
+  [-0.07, 0, 0.075].forEach((tx, idx) => {
+    const tuft = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.075, 6, 10), bluePlushMat);
+    tuft.position.set(tx, 1.74 + (idx === 1 ? 0.02 : 0), 0.02);
+    tuft.rotation.z = (idx - 1) * -0.28;
+    penguin.add(tuft);
+  });
+
+  // Heart-shaped white face patch (two overlapping cheek ovals + center bridge)
+  [-0.13, 0.13].forEach((fx) => {
+    const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 18), whitePlushMat);
+    lobe.scale.set(0.95, 1.12, 0.52);
+    lobe.position.set(fx, 1.29, 0.29);
+    penguin.add(lobe);
+  });
+
+  // Peaceful closed curved eyes (◡ ◡) matching the reference illustration
+  [-0.15, 0.15].forEach((ex) => {
+    const eyeArc = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.011, 8, 16, Math.PI), eyeLineMat);
+    eyeArc.rotation.z = Math.PI; // U-curve smiling closed eye
+    eyeArc.position.set(ex, 1.33, 0.43);
+    penguin.add(eyeArc);
+  });
+
+  // Small cute rounded golden-orange plush beak
+  const upperBeak = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 14), orangePlushMat);
+  upperBeak.scale.set(1.15, 0.72, 1.1);
+  upperBeak.position.set(0, 1.25, 0.47);
+  penguin.add(upperBeak);
+
+  // Two cute flat rounded golden-orange plush feet
+  [-0.2, 0.2].forEach((fx) => {
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), orangePlushMat);
+    foot.scale.set(1.05, 0.42, 1.45);
+    foot.position.set(fx, 0.06, 0.24);
+    penguin.add(foot);
+  });
+
+  // Soft hugging flipper arms
+  const flipperGeo = new THREE.CapsuleGeometry(0.11, 0.38, 10, 16);
+  const armPivot = new THREE.Group();
+  armPivot.position.set(isBack ? -0.45 : 0.45, 0.96, 0.12);
+  const arm = new THREE.Mesh(flipperGeo, bluePlushMat);
+  arm.scale.set(1.0, 1.0, 0.65);
+  arm.position.set(isBack ? -0.14 : 0.14, -0.02, 0.18);
+  arm.rotation.z = isBack ? 1.18 : -1.18;
+  arm.rotation.y = isBack ? 0.45 : -0.45;
+  armPivot.add(arm);
+  penguin.add(armPivot);
+
+  return { group: penguin, armPivot };
+}
+
 export default function PenguinReward3D({ onReplay }) {
   const mountRef = useRef(null);
   const [unwrapped, setUnwrapped] = useState(false);
@@ -18,170 +116,88 @@ export default function PenguinReward3D({ onReplay }) {
     if (!container) return undefined;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#191221');
-    scene.fog = new THREE.FogExp2('#191221', 0.045);
+    scene.background = new THREE.Color('#1c1424');
+    scene.fog = new THREE.FogExp2('#1c1424', 0.04);
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 40);
-    camera.position.set(0, 1.65, 4.4);
+    camera.position.set(0, 1.68, 4.75);
     camera.lookAt(0, 1.05, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.28;
     container.appendChild(renderer.domElement);
 
-    // Warm cozy lighting & soft pink-gold rim
-    const key = new THREE.DirectionalLight('#fff2dc', 2.0);
+    const key = new THREE.DirectionalLight('#fff5e6', 2.0);
     key.position.set(2.5, 5, 4);
-    const rim = new THREE.PointLight('#ffadc6', 10, 12);
+    const rim = new THREE.PointLight('#ffb8d0', 11, 14);
     rim.position.set(-2.5, 2.8, -1.5);
-    const warmFloor = new THREE.PointLight('#ffd584', 8, 10);
-    warmFloor.position.set(0, 1.2, 2.2);
-    scene.add(key, rim, warmFloor, new THREE.HemisphereLight('#ffe6f0', '#2b1b28', 1.2));
+    const warmFront = new THREE.PointLight('#ffe0a8', 9, 12);
+    warmFront.position.set(0.4, 1.5, 2.6);
+    scene.add(key, rim, warmFront, new THREE.HemisphereLight('#fff0f6', '#2b1e2e', 1.35));
 
     // Velvet gift cushion pedestal
     const cushion = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5, 1.65, 0.3, 32),
+      new THREE.CylinderGeometry(1.68, 1.82, 0.28, 36),
       new THREE.MeshStandardMaterial({ color: '#6b182c', roughness: 0.78 })
     );
-    cushion.position.y = 0.15;
+    cushion.position.y = 0.14;
     scene.add(cushion);
 
     // --- Cute Golden Wrapped Toffee (left side) ---
     const toffeeGroup = new THREE.Group();
-    toffeeGroup.position.set(-1.12, 0.44, 0.42);
-    toffeeGroup.rotation.y = 0.38;
-    const caramelMat = new THREE.MeshStandardMaterial({ color: '#e2963b', roughness: 0.28, metalness: 0.15 });
-    const wrapperGold = new THREE.MeshStandardMaterial({ color: '#f5cb66', roughness: 0.25, metalness: 0.75 });
-    const ribbonRed = new THREE.MeshStandardMaterial({ color: '#d9384a', roughness: 0.45 });
+    toffeeGroup.position.set(-1.2, 0.42, 0.56);
+    toffeeGroup.rotation.y = 0.35;
+    const caramelMat = new THREE.MeshStandardMaterial({ color: '#e5993b', roughness: 0.26, metalness: 0.15 });
+    const wrapperGold = new THREE.MeshStandardMaterial({ color: '#f7cf68', roughness: 0.25, metalness: 0.75 });
+    const ribbonRed = new THREE.MeshStandardMaterial({ color: '#db3749', roughness: 0.42 });
 
-    const toffeeCenter = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.22, 8, 16), caramelMat);
+    const toffeeCenter = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.2, 8, 16), caramelMat);
     toffeeCenter.rotation.z = Math.PI / 2;
-    const twistL = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.22, 10), wrapperGold);
+    const twistL = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.2, 10), wrapperGold);
     twistL.rotation.z = -Math.PI / 2;
-    twistL.position.x = -0.24;
-    const twistR = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.22, 10), wrapperGold);
+    twistL.position.x = -0.22;
+    const twistR = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.2, 10), wrapperGold);
     twistR.rotation.z = Math.PI / 2;
-    twistR.position.x = 0.24;
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.02, 8, 20), ribbonRed);
+    twistR.position.x = 0.22;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.018, 8, 20), ribbonRed);
     band.rotation.y = Math.PI / 2;
     toffeeGroup.add(toffeeCenter, twistL, twistR, band);
     scene.add(toffeeGroup);
 
-    // --- Adorable 3D Hugging Penguin Soft Toy (plush velvet/fleece material) ---
-    const penguin = new THREE.Group();
-    penguin.position.set(0.22, 0.3, 0);
+    // --- Pair of Periwinkle-Blue Hugging Penguin Soft Toys (matching reference photo!) ---
+    const hugPair = new THREE.Group();
+    hugPair.position.set(0.24, 0.28, 0);
 
-    const coatMat = new THREE.MeshStandardMaterial({ color: '#2b3446', roughness: 0.92 });
-    const bellyMat = new THREE.MeshStandardMaterial({ color: '#fcf8f2', roughness: 0.95 });
-    const beakMat = new THREE.MeshStandardMaterial({ color: '#f59f3d', roughness: 0.65 });
-    const blushMat = new THREE.MeshStandardMaterial({ color: '#f7a1b0', roughness: 0.8 });
-    const scarfMat = new THREE.MeshStandardMaterial({ color: '#c42b3c', roughness: 0.88 });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.15 });
-    const shineMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const frontPenguin = createReferencePenguin({ isBack: false });
+    frontPenguin.group.position.set(-0.28, 0, 0.24);
+    frontPenguin.group.rotation.y = 0.36;
+    frontPenguin.group.rotation.z = -0.09; // Tilting affectionately into the hug
 
-    // Plump plush torso
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 24), coatMat);
-    body.scale.set(0.98, 1.12, 0.92);
-    body.position.y = 0.68;
-    penguin.add(body);
+    const backPenguin = createReferencePenguin({ isBack: true });
+    backPenguin.group.position.set(0.24, 0.22, -0.18);
+    backPenguin.group.rotation.y = -0.32;
+    backPenguin.group.rotation.z = 0.08;
+    backPenguin.group.scale.setScalar(1.03);
 
-    // Soft cream heart-curved belly patch
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.51, 24, 20), bellyMat);
-    belly.scale.set(0.92, 1.05, 0.62);
-    belly.position.set(0, 0.64, 0.28);
-    penguin.add(belly);
+    hugPair.add(frontPenguin.group, backPenguin.group);
+    scene.add(hugPair);
 
-    // Cute rounded head
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 26, 22), coatMat);
-    head.scale.set(1.06, 0.96, 0.98);
-    head.position.set(0, 1.42, 0.04);
-    penguin.add(head);
-
-    // White cheek patches
-    [-0.17, 0.17].forEach((cx) => {
-      const facePatch = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), bellyMat);
-      facePatch.scale.set(1, 1.08, 0.55);
-      facePatch.position.set(cx, 1.38, 0.31);
-      penguin.add(facePatch);
-    });
-
-    // Big sparkling kawaii plush eyes
-    [-0.17, 0.17].forEach((ex) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), eyeMat);
-      eye.position.set(ex, 1.46, 0.43);
-      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), shineMat);
-      glint.position.set(ex + 0.02, 1.485, 0.485);
-      penguin.add(eye, glint);
-    });
-
-    // Rosy plush cheeks
-    [-0.27, 0.27].forEach((bx) => {
-      const blush = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), blushMat);
-      blush.scale.set(1.3, 0.8, 0.45);
-      blush.position.set(bx, 1.34, 0.41);
-      penguin.add(blush);
-    });
-
-    // Rounded cute plush beak
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.14, 16), beakMat);
-    beak.rotation.x = Math.PI / 2 + 0.1;
-    beak.position.set(0, 1.36, 0.51);
-    penguin.add(beak);
-
-    // Cozy knitted red scarf around neck
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.085, 12, 28), scarfMat);
-    scarf.rotation.x = Math.PI / 2;
-    scarf.position.set(0, 1.11, 0.06);
-    const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.06), scarfMat);
-    scarfTail.position.set(0.24, 0.94, 0.38);
-    scarfTail.rotation.z = -0.22;
-    penguin.add(scarf, scarfTail);
-
-    // Open-arms Hugging Flippers (pivoted at shoulders so they open wide & hug!)
-    const flipperGeo = new THREE.CapsuleGeometry(0.13, 0.34, 10, 14);
-    const leftFlipperPivot = new THREE.Group();
-    leftFlipperPivot.position.set(-0.52, 0.96, 0.1);
-    const leftFlipper = new THREE.Mesh(flipperGeo, coatMat);
-    leftFlipper.position.set(-0.18, -0.05, 0.12);
-    leftFlipper.rotation.z = 0.85;
-    leftFlipper.rotation.y = 0.55;
-    leftFlipperPivot.add(leftFlipper);
-
-    const rightFlipperPivot = new THREE.Group();
-    rightFlipperPivot.position.set(0.52, 0.96, 0.1);
-    const rightFlipper = new THREE.Mesh(flipperGeo, coatMat);
-    rightFlipper.position.set(0.18, -0.05, 0.12);
-    rightFlipper.rotation.z = -0.85;
-    rightFlipper.rotation.y = -0.55;
-    rightFlipperPivot.add(rightFlipper);
-    penguin.add(leftFlipperPivot, rightFlipperPivot);
-
-    // Little orange plush feet
-    [-0.24, 0.24].forEach((fx) => {
-      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), beakMat);
-      foot.scale.set(1.0, 0.52, 1.45);
-      foot.position.set(fx, 0.07, 0.3);
-      penguin.add(foot);
-    });
-
-    scene.add(penguin);
-
-    // Floating warm golden sparkles & hearts
-    const pCount = 120;
+    // Floating warm golden sparkles
+    const pCount = 140;
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
       pPos[i * 3] = (Math.random() - 0.5) * 6;
-      pPos[i * 3 + 1] = Math.random() * 3.5;
+      pPos[i * 3 + 1] = Math.random() * 3.8;
       pPos[i * 3 + 2] = (Math.random() - 0.5) * 4;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
     const sparkles = new THREE.Points(
       pGeo,
-      new THREE.PointsMaterial({ color: '#ffd994', size: 0.06, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending })
+      new THREE.PointsMaterial({ color: '#ffdf9e', size: 0.06, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
     );
     scene.add(sparkles);
 
@@ -193,7 +209,7 @@ export default function PenguinReward3D({ onReplay }) {
     };
     const onMove = (e) => {
       if (!dragging) return;
-      penguin.rotation.y += (e.clientX - lastX) * 0.012;
+      hugPair.rotation.y += (e.clientX - lastX) * 0.012;
       lastX = e.clientX;
     };
     const onUp = () => {
@@ -212,26 +228,27 @@ export default function PenguinReward3D({ onReplay }) {
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
-      // Gentle breathing bob & hugging pose animation
       const targetHug = huggingRef.current ? 1 : 0;
-      hugProgress += (targetHug - hugProgress) * 0.08;
+      hugProgress += (targetHug - hugProgress) * 0.09;
 
-      penguin.position.y = 0.3 + Math.sin(elapsed * 2.1) * 0.025;
-      penguin.position.z = hugProgress * 0.75;
-      penguin.scale.setScalar(unwrappedRef.current ? 1 + hugProgress * 0.14 : 0.01);
+      hugPair.position.y = 0.28 + Math.sin(elapsed * 2.0) * 0.025;
+      hugPair.position.z = hugProgress * 0.6;
+      hugPair.scale.setScalar(unwrappedRef.current ? 0.94 + hugProgress * 0.14 : 0.01);
 
-      // Adorable open-arms hugging pose (waves softly, then wraps forward during hug)
-      leftFlipperPivot.rotation.y = -0.35 + hugProgress * 0.85 + Math.sin(elapsed * 2.8) * 0.08;
-      rightFlipperPivot.rotation.y = 0.35 - hugProgress * 0.85 - Math.sin(elapsed * 2.8) * 0.08;
+      // Extra cozy snuggle rock during hug
+      frontPenguin.group.rotation.z = -0.09 - hugProgress * 0.06 + Math.sin(elapsed * 2.4) * 0.025;
+      backPenguin.group.rotation.z = 0.08 + hugProgress * 0.06 - Math.sin(elapsed * 2.4) * 0.025;
+      frontPenguin.armPivot.rotation.y = hugProgress * 0.28;
+      backPenguin.armPivot.rotation.y = -hugProgress * 0.28;
 
       toffeeGroup.rotation.y = elapsed * 0.8;
-      toffeeGroup.position.y = 0.44 + Math.sin(elapsed * 2.6) * 0.04;
+      toffeeGroup.position.y = 0.42 + Math.sin(elapsed * 2.6) * 0.04;
       toffeeGroup.visible = unwrappedRef.current;
 
       const arr = pGeo.attributes.position.array;
       for (let i = 0; i < pCount; i++) {
-        arr[i * 3 + 1] += dt * 0.25;
-        if (arr[i * 3 + 1] > 3.5) arr[i * 3 + 1] = 0.1;
+        arr[i * 3 + 1] += dt * 0.24;
+        if (arr[i * 3 + 1] > 3.8) arr[i * 3 + 1] = 0.1;
       }
       pGeo.attributes.position.needsUpdate = true;
 
@@ -276,11 +293,11 @@ export default function PenguinReward3D({ onReplay }) {
 
   return (
     <div className="gift-split-layout">
-      <div className="gift-3d-viewport" ref={mountRef} aria-label="Special Reward Gift Reveal" />
+      <div className="gift-3d-viewport" ref={mountRef} aria-label="Hugging Penguin Soft Toy and Toffee Gift" />
       <div className="gift-control-panel">
         <div className="panel-row-between">
           <strong className="panel-status">
-            {unwrapped ? 'Mystery Solved · Your Special Reward' : 'Attic Sanctuary Unlocked'}
+            {unwrapped ? 'Mystery Solved · Special Gift for You' : 'Attic Sanctuary Unlocked'}
           </strong>
           <button type="button" className="chip-btn" onClick={onReplay}>
             Replay Mystery
@@ -289,10 +306,10 @@ export default function PenguinReward3D({ onReplay }) {
 
         <p className="horror-whisper">
           {!unwrapped
-            ? 'The shadows vanish in warm golden light. Someone left a sweet little surprise waiting just for you inside the sanctuary…'
+            ? 'The shadows vanish in warm golden candlelight. A sweet little reward is waiting just for you inside…'
             : hugging
-              ? 'The penguin plushie wraps its soft flippers around you in the warmest hug! ♥'
-              : 'You conquered Blackwood Manor! Here is a sweet golden caramel toffee and an adorable hugging penguin soft toy—gifted with warmth.'}
+              ? 'The soft periwinkle penguins snuggle tightly in the warmest Christmas hug! ❤️'
+              : 'You conquered Blackwood Manor! Here is a sweet golden caramel toffee and your adorable hugging penguin soft toy—gifted with all my warmth.'}
         </p>
 
         {!unwrapped ? (
@@ -303,7 +320,7 @@ export default function PenguinReward3D({ onReplay }) {
         ) : (
           <div className="chip-grid">
             <button type="button" className="chip-btn active" onClick={giveHug}>
-              {hugging ? 'Hugging You Tightly… ♥' : 'Accept Penguin Hug'}
+              {hugging ? 'Sending a Cozy Hug… ❤️' : 'Accept Cozy Hug'}
             </button>
             <button
               type="button"
@@ -318,7 +335,7 @@ export default function PenguinReward3D({ onReplay }) {
             </button>
           </div>
         )}
-        <span className="mono-metric">Drag the penguin plushie to view it from every side</span>
+        <span className="mono-metric">Drag the hugging penguins to admire them from every angle</span>
       </div>
     </div>
   );
