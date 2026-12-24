@@ -353,9 +353,39 @@ class ChristmasAudioEngine {
     } else if (type === 'flash') {
       [880, 1174.66, 1567.98].forEach((f, i) => this.playTone(f, 0.45, 0.07, 'triangle', i * 0.04));
     } else if (type === 'jumpscare') {
-      // Sudden non-graphic horror sting + sub bass drop
-      [110, 116.54, 233.08, 311.13, 622.25].forEach((f) => this.playTone(f, 0.75, 0.11, 'sawtooth', 0));
-      this.playTone(55, 0.65, 0.35, 'sine', 0);
+      // Piercing horror screech + distorted white-noise gasp + sub-bass slam
+      [185, 196, 370, 523.25, 740, 1046.5].forEach((f) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f * 1.18, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.65);
+        g.gain.setValueAtTime(0.085, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.75);
+      });
+      const nDur = 0.55;
+      const nBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * nDur), ctx.sampleRate);
+      const ch = nBuf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.16));
+      }
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = nBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1900;
+      const nG = ctx.createGain();
+      nG.gain.setValueAtTime(0.28, now);
+      nG.gain.exponentialRampToValueAtTime(0.001, now + nDur);
+      nSrc.connect(bp);
+      bp.connect(nG);
+      nG.connect(this.masterGain);
+      nSrc.start(now);
+      this.playTone(46, 0.7, 0.42, 'sine', 0);
     } else if (type === 'musicbox') {
       // Eerie antique music box lullaby notes
       const notes = [659.25, 622.25, 659.25, 493.88, 587.33, 523.25, 440];

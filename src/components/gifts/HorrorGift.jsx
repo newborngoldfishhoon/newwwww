@@ -5,11 +5,11 @@ import { getVelvetTexture, getWoodTexture } from '../../utils/proceduralTextures
 import PenguinReward3D from './mystery/PenguinReward3D';
 
 const CHITS = [
-  'Chit 1/5: You have entered Blackwood House. Find all 5 chits to reach your gift. Start behind what hangs crooked on the Foyer wall…',
-  'Chit 2/5: Time carved in stone: 11:45. Look beneath the crimson rug for silver, then wake the music box.',
-  'Chit 3/5: Beware illusions in the Library. Match the 4 glowing book symbols to reveal the secret passage.',
-  'Chit 4/5: Set the Gallery Clock to 11:45, then clear the frosted mirror to see what awaits behind you.',
-  'Chit 5/5: All 5 chits found! Dial 1-2-2-5 on the Attic Door—and run when the Wraith awakens!',
+  'Chit 1/5: Five chits guard your escape. First—what hangs crooked hides the hour; what bleeds crimson beneath your boots hides silver; wake the golden song to break the first seal.',
+  'Chit 2/5: Beware the blue mirage—it lies. Four silent voices sit on oak: match every spine to the symbol watching from above, from winter frost to midnight bell.',
+  'Chit 3/5: You crossed the passage, yet time stands broken ahead. Turn the towering clock’s hands back to the exact minute carved behind the Foyer frame.',
+  'Chit 4/5: Twelve chimes wake what sleeps behind the glass. Wipe the frozen mirror on the right wall—count the winter date, and watch your back.',
+  'Chit 5/5: The final digits are etched in ice. Dial them on the Attic Door—and when the walls turn blood-red, RUN, HIDE (🫣) when it hunts, and never look back!',
 ];
 
 function makeClockCanvasTex(hour, min) {
@@ -501,15 +501,22 @@ export default function HorrorGift({ state, onChange }) {
       [11, 45],
     ];
 
+    let scareLungeUntil = 0;
+    let scareLungePos = new THREE.Vector3();
+
     const triggerScare = (illusionText = null) => {
       audioEngine.ensureContext();
       audioEngine.playHorrorCue('jumpscare');
+      const p = playerRef.current;
+      // Spawn 3D Banshee right in front of the player's flashlight beam!
+      scareLungePos.set(p.x - Math.sin(p.yaw) * 1.65, 0, p.z - Math.cos(p.yaw) * 1.65);
+      scareLungeUntil = clock.getElapsedTime() + 0.85;
       setGhostFlash(true);
       if (illusionText) setIllusionMsg(illusionText);
       window.setTimeout(() => {
         setGhostFlash(false);
         setIllusionMsg(null);
-      }, 1700);
+      }, 1350);
     };
 
     const handleInteract = (id, payload) => {
@@ -518,8 +525,8 @@ export default function HorrorGift({ state, onChange }) {
 
       if (id === 'painting' && !pr.paintingSlid) {
         pr.paintingSlid = true;
-        triggerScare('A phantom flashes past the window!');
-        unlockChit(2);
+        triggerScare();
+        saveProgress();
       } else if (id === 'rug' && !pr.rugPulled) {
         audioEngine.playHorrorCue('creak');
         pr.rugPulled = true;
@@ -531,17 +538,17 @@ export default function HorrorGift({ state, onChange }) {
       } else if (id === 'musicBox' && pr.hasKey && !pr.musicBoxOpen) {
         audioEngine.playHorrorCue('musicbox');
         pr.musicBoxOpen = true;
-        saveProgress();
+        unlockChit(2);
       } else if (id === 'illusionPortal' && !pr.illusionBroken) {
         pr.illusionBroken = true;
-        playerRef.current.yaw += 0.55; // Disorienting illusion spin!
-        triggerScare('An illusion! That glowing light was a ghost trap—check the 4 books!');
+        playerRef.current.yaw += 0.65;
+        triggerScare('An illusion! Beware the false blue light…');
         saveProgress();
       } else if (id === 'book' && pr.musicBoxOpen && !pr.booksSolved) {
         const slotIdx = pr.bookOrder.indexOf(payload);
         if (pr.pickedBook === null) {
           pr.pickedBook = slotIdx;
-          if (slotIdx === 2) triggerScare('Ghostly laughter echoes between the shelves!');
+          if (slotIdx === 2) triggerScare();
         } else {
           const next = [...pr.bookOrder];
           const tmp = next[pr.pickedBook];
@@ -575,7 +582,7 @@ export default function HorrorGift({ state, onChange }) {
         if (pr.mirrorWipes === 2) mirrorTextMat.map = makeWallSymbolTex('1 2 2 ❄');
         if (pr.mirrorWipes >= 3) {
           mirrorTextMat.map = makeWallSymbolTex('👁 1 2 2 5');
-          triggerScare('The mirror shows a shadow standing right behind you!');
+          triggerScare();
           unlockChit(5);
         }
         mirrorTextMat.needsUpdate = true;
@@ -769,8 +776,19 @@ export default function HorrorGift({ state, onChange }) {
           pr.wraithGap = 14;
           p.z = -29;
         }
+      } else if (elapsed < scareLungeUntil) {
+        // 3D Banshee violently twitches in front of the flashlight during jump scares!
+        wraith.visible = true;
+        wraith.position.set(
+          scareLungePos.x + (Math.random() - 0.5) * 0.14,
+          Math.sin(elapsed * 28) * 0.08,
+          scareLungePos.z + (Math.random() - 0.5) * 0.14
+        );
+        wraith.rotation.y = p.yaw;
+        wraith.rotation.z = (Math.random() - 0.5) * 0.18;
       } else {
         wraith.visible = false;
+        wraith.rotation.z = 0;
       }
 
       const duckY = hidingRef.current ? 0.75 : 1.58;
@@ -930,28 +948,22 @@ export default function HorrorGift({ state, onChange }) {
                 <stop offset="100%" stopColor="#090c12" />
               </radialGradient>
             </defs>
-            {/* Tattered spectral cloak & jagged wisps */}
             <path
               d="M130 14 C75 22 44 88 38 175 L18 298 L54 265 L76 310 L108 270 L130 315 L154 268 L184 310 L206 266 L242 298 L222 175 C216 88 185 22 130 14 Z"
               fill="url(#veilGrad)"
             />
-            {/* Gaunt pale hollow face */}
             <path
               d="M130 56 C98 56 84 94 88 134 C91 164 110 192 130 194 C150 192 169 164 172 134 C176 94 162 56 130 56 Z"
               fill="url(#faceGrad)"
             />
-            {/* Deep hollow eye sockets */}
             <ellipse cx="108" cy="116" rx="16" ry="12" fill="#030407" transform="rotate(-8 108 116)" />
             <ellipse cx="152" cy="116" rx="16" ry="12" fill="#030407" transform="rotate(8 152 116)" />
-            {/* Piercing pinpoint white-crimson pupils */}
             <circle cx="109" cy="116" r="2.6" fill="#ff3b4e" />
             <circle cx="109" cy="116" r="1.2" fill="#ffffff" />
             <circle cx="151" cy="116" r="2.6" fill="#ff3b4e" />
             <circle cx="151" cy="116" r="1.2" fill="#ffffff" />
-            {/* Sunken cheekbone shadows & screaming hollow jaw */}
             <path d="M95 138 Q108 148 112 168 M165 138 Q152 148 148 168" stroke="#1e293b" strokeWidth="4" fill="none" opacity="0.7" />
             <ellipse cx="130" cy="162" rx="12" ry="22" fill="#020306" />
-            {/* Outstretched clawed shadow hands */}
             <path d="M46 196 L18 148 L26 144 L48 176 L34 134 L42 132 L58 172 L52 128 L60 128 L68 188 Z" fill="#07090e" />
             <path d="M214 196 L242 148 L234 144 L212 176 L226 134 L218 132 L202 172 L208 128 L200 128 L192 188 Z" fill="#07090e" />
           </svg>

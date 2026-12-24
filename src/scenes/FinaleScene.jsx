@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { createSnowyNightWorld } from '../three/WinterEnvironment';
 import { createDetailedSanta } from '../three/SantaModel';
@@ -14,6 +14,7 @@ const FINAL_LINES = [
 
 export default function FinaleScene({ muted, onRestart }) {
   const mountRef = useRef(null);
+  const [showFarewellText, setShowFarewellText] = useState(false);
 
   // Play Jingle Bells song during Santa's farewell departure
   useEffect(() => {
@@ -117,6 +118,7 @@ export default function FinaleScene({ muted, onRestart }) {
     let raf = 0;
     let boarded = false;
     let trailIdx = 0;
+    let textShown = false;
 
     const animate = () => {
       raf = requestAnimationFrame(animate);
@@ -125,14 +127,14 @@ export default function FinaleScene({ muted, onRestart }) {
 
       world.update(elapsed, dt);
 
-      // Beat 1 (0 - 2.6s): Santa stands on the snow waving goodbye warmly
-      // Beat 2 (2.6 - 3.6s): Santa hops onto his reindeer sleigh
-      // Beat 3 (3.6s+): Sleigh & galloping reindeer lift off into the starry sky while Santa waves goodbye!
-      if (elapsed < 2.6) {
+      // Beat 1 (0 - 2.5s): Santa stands on the snow waving goodbye warmly
+      // Beat 2 (2.5 - 3.5s): Santa hops onto his reindeer sleigh
+      // Beat 3 (3.5 - 10.5s): Sleigh & galloping reindeer lift off and fly away into the starry sky while Santa waves goodbye
+      if (elapsed < 2.5) {
         santa.update(elapsed, { waving: true });
         sleigh.update(elapsed, 0.14);
-      } else if (elapsed < 3.6) {
-        const hopT = (elapsed - 2.6) / 1.0;
+      } else if (elapsed < 3.5) {
+        const hopT = (elapsed - 2.5) / 1.0;
         const hopEase = 1 - Math.pow(1 - hopT, 3);
         santa.group.position.set(
           THREE.MathUtils.lerp(0.8, 2.65, hopEase),
@@ -151,29 +153,34 @@ export default function FinaleScene({ muted, onRestart }) {
           santa.group.scale.setScalar(0.58);
         }
 
-        // Smooth looping magical sky departure arc past the moon & mountain peaks
-        const flyTime = (elapsed - 3.6) % 16;
-        const flyT = Math.min(flyTime / 12.5, 1);
+        const flyT = Math.min((elapsed - 3.5) / 6.8, 1);
         const easeOut = 1 - Math.pow(1 - flyT, 2);
 
+        sleigh.group.visible = flyT < 0.99;
         sleigh.group.position.set(
-          2.8 + easeOut * 34,
-          -1.45 + Math.pow(flyT, 1.3) * 18.5 + Math.sin(elapsed * 2.5) * 0.15,
-          -2.5 - easeOut * 42
+          2.8 + easeOut * 42,
+          -1.45 + Math.pow(flyT, 1.25) * 22 + Math.sin(elapsed * 2.5) * 0.15,
+          -2.5 - easeOut * 55
         );
         sleigh.group.rotation.y = -0.18 + flyT * 0.32;
         sleigh.group.rotation.z = Math.min(0.24, flyT * 0.35);
         sleigh.update(elapsed, 1.15);
         santa.update(elapsed, { waving: true });
 
-        // Spawn golden sleigh trail particles
-        const arr = trailGeo.attributes.position.array;
-        const i3 = (trailIdx % trailCount) * 3;
-        arr[i3] = sleigh.group.position.x - 1.2 + (Math.random() - 0.5) * 0.5;
-        arr[i3 + 1] = sleigh.group.position.y + 0.5 + (Math.random() - 0.5) * 0.4;
-        arr[i3 + 2] = sleigh.group.position.z + (Math.random() - 0.5) * 0.5;
-        trailIdx += 1;
-        trailGeo.attributes.position.needsUpdate = true;
+        if (flyT < 0.95) {
+          const arr = trailGeo.attributes.position.array;
+          const i3 = (trailIdx % trailCount) * 3;
+          arr[i3] = sleigh.group.position.x - 1.2 + (Math.random() - 0.5) * 0.5;
+          arr[i3 + 1] = sleigh.group.position.y + 0.5 + (Math.random() - 0.5) * 0.4;
+          arr[i3 + 2] = sleigh.group.position.z + (Math.random() - 0.5) * 0.5;
+          trailIdx += 1;
+          trailGeo.attributes.position.needsUpdate = true;
+        }
+
+        if (flyT >= 0.88 && !textShown) {
+          textShown = true;
+          setShowFarewellText(true);
+        }
       }
 
       fairyLights.forEach(({ bulb, phase }) => {
@@ -183,10 +190,10 @@ export default function FinaleScene({ muted, onRestart }) {
       star.rotation.y = elapsed * 0.9;
       treeGlow.intensity = 11 + Math.sin(elapsed * 2.2) * 1.4;
 
-      // Gently tilt camera slightly up to follow Santa flying across the moonlit sky
-      const lookY = elapsed > 3.6 ? Math.min(7.5, 2.2 + ((elapsed - 3.6) % 16) * 0.45) : 2.2;
+      // Follow Santa briefly into the sky, then settle gently back onto the peaceful snowy night
+      const flyWindow = elapsed > 3.5 ? Math.max(0, Math.sin(Math.min((elapsed - 3.5) / 7.5, 1) * Math.PI)) : 0;
       camera.position.x = Math.sin(elapsed * 0.18) * 0.8;
-      camera.lookAt(elapsed > 3.6 ? Math.min(10, ((elapsed - 3.6) % 16) * 0.85) : 0, lookY, -10);
+      camera.lookAt(flyWindow * 8, 2.2 + flyWindow * 4.5, -8);
 
       renderer.render(scene, camera);
     };
@@ -215,25 +222,27 @@ export default function FinaleScene({ muted, onRestart }) {
       <div ref={mountRef} className="webgl-backdrop" aria-hidden="true" />
       <div className="cinematic-vignette soft" aria-hidden="true" />
 
-      <div className="finale-overlay bottom-aligned">
-        <div className="finale-card compact">
-          <p className="finale-line primary">{FINAL_LINES[0]}</p>
-          <p className="finale-line">{FINAL_LINES[1]}</p>
-          <p className="finale-line wish">{FINAL_LINES[2]}</p>
-          <p className="finale-signoff">{FINAL_LINES[3]}</p>
+      {showFarewellText && (
+        <div className="finale-overlay" style={{ animation: 'sceneFadeIn 1.2s ease both' }}>
+          <div className="finale-card">
+            <p className="finale-line primary">{FINAL_LINES[0]}</p>
+            <p className="finale-line">{FINAL_LINES[1]}</p>
+            <p className="finale-line wish">{FINAL_LINES[2]}</p>
+            <p className="finale-signoff">{FINAL_LINES[3]}</p>
 
-          <button
-            type="button"
-            className="ghost-pill-btn"
-            onClick={() => {
-              audioEngine.stopJingleBells();
-              onRestart();
-            }}
-          >
-            Begin the Night Again ↻
-          </button>
+            <button
+              type="button"
+              className="ghost-pill-btn"
+              onClick={() => {
+                audioEngine.stopJingleBells();
+                onRestart();
+              }}
+            >
+              Begin the Night Again ↻
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
