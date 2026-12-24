@@ -28,7 +28,8 @@ export default function LetterScene({
   onFinishLetter,
 }) {
   const mountRef = useRef(null);
-  const [stage, setStage] = useState(letterState?.opened ? 'unfolded' : 'envelope'); // envelope | breaking | unfolded
+  // intro (Santa speaks first) -> pulling (Santa searches bag & takes envelope out) -> envelope -> breaking -> unfolded
+  const [stage, setStage] = useState(letterState?.opened ? 'unfolded' : 'intro');
   const [revealedCount, setRevealedCount] = useState(
     letterState?.revealedAll ? LETTER_PARAGRAPHS.length : letterState?.opened ? LETTER_PARAGRAPHS.length : 0
   );
@@ -73,9 +74,29 @@ export default function LetterScene({
     const room = createCozyRoomBackdrop(scene, { fireplaceX: -2.6, treeX: 2.9 });
 
     const santa = createDetailedSanta();
-    santa.group.position.set(-1.55, 0, -0.65);
-    santa.group.rotation.y = 0.45;
+    santa.group.position.set(-0.35, 0, -0.45);
+    santa.group.rotation.y = 0.28;
     scene.add(santa.group);
+
+    // 3D vintage cream-and-gold envelope with red wax seal that Santa pulls from his bag
+    const env3D = new THREE.Group();
+    const envPaper = new THREE.Mesh(
+      new THREE.BoxGeometry(0.76, 0.52, 0.04),
+      new THREE.MeshStandardMaterial({ color: '#f3e5c6', roughness: 0.6 })
+    );
+    const envSeal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.08, 0.05, 16),
+      new THREE.MeshStandardMaterial({ color: '#a81826', roughness: 0.35 })
+    );
+    envSeal.rotation.x = Math.PI / 2;
+    envSeal.position.z = 0.015;
+    env3D.add(envPaper, envSeal);
+    env3D.visible = false;
+    scene.add(env3D);
+
+    const bagGlow = new THREE.PointLight('#ffd47e', 0, 5);
+    bagGlow.position.set(-1.95, 1.4, 0.0);
+    scene.add(bagGlow);
 
     // Floating warm golden dust particles
     const count = 180;
@@ -99,16 +120,50 @@ export default function LetterScene({
 
     const clock = new THREE.Clock();
     let raf = 0;
+    let pullClock = 0;
     const animate = () => {
       raf = requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
       room.update(elapsed);
-      santa.update(elapsed, {
-        speaking: speakingRef.current,
-        searching: stageRef.current === 'envelope' ? 0.35 : 0,
-      });
+
+      if (stageRef.current === 'intro') {
+        santa.group.position.x += (-0.35 - santa.group.position.x) * 0.05;
+        env3D.visible = false;
+        bagGlow.intensity = 0;
+        santa.update(elapsed, { speaking: speakingRef.current });
+      } else if (stageRef.current === 'pulling') {
+        santa.group.position.x += (-1.25 - santa.group.position.x) * 0.06;
+        pullClock += dt;
+        if (pullClock < 1.35) {
+          env3D.visible = false;
+          bagGlow.intensity = 3.5 + Math.sin(elapsed * 7) * 1.2;
+          santa.update(elapsed, { searching: 1, speaking: false });
+        } else {
+          const pullT = Math.min((pullClock - 1.35) / 1.15, 1);
+          const pullEase = 1 - Math.pow(1 - pullT, 3);
+          bagGlow.intensity = (1 - pullEase) * 3.5;
+          env3D.visible = true;
+          const arcY = Math.sin(pullT * Math.PI) * 0.55;
+          env3D.position.set(
+            THREE.MathUtils.lerp(-1.95, 0.2, pullEase),
+            THREE.MathUtils.lerp(1.2, 1.55, pullEase) + arcY,
+            THREE.MathUtils.lerp(-0.15, 1.1, pullEase)
+          );
+          env3D.scale.setScalar(0.55 + pullEase * 0.7);
+          env3D.rotation.y = (1 - pullEase) * -0.5;
+          santa.update(elapsed, { pulling: pullEase, speaking: false });
+          if (pullT >= 1 && stageRef.current === 'pulling') {
+            setStage('envelope');
+          }
+        }
+      } else {
+        santa.group.position.x += (-1.55 - santa.group.position.x) * 0.06;
+        env3D.visible = false;
+        bagGlow.intensity = 0;
+        santa.update(elapsed, { speaking: speakingRef.current });
+      }
 
       const arr = pGeo.attributes.position.array;
       for (let i = 0; i < count; i++) {
@@ -140,19 +195,36 @@ export default function LetterScene({
     };
   }, []);
 
-  // Santa's intro line when arriving at the envelope
+  // Beat 1: Santa speaks first ("Wait a minute... I almost forgot. There's one last gift."),
+  // then Beat 2: he reaches into his red bag and takes out the envelope.
   useEffect(() => {
-    if (stage !== 'envelope') return undefined;
+    if (stage !== 'intro') return undefined;
+    let moved = false;
+    const proceedToPull = () => {
+      if (moved) return;
+      moved = true;
+      setSpeaking(false);
+      setStage('pulling');
+    };
+    const fallbackTimer = window.setTimeout(proceedToPull, muted ? 1600 : 7500);
     const t = window.setTimeout(() => {
       speakAsSanta(INTRO_LINE, {
         muted,
+        excited: true,
         onStart: () => setSpeaking(true),
-        onEnd: () => setSpeaking(false),
-        onError: () => setSpeaking(false),
+        onEnd: () => {
+          window.clearTimeout(fallbackTimer);
+          proceedToPull();
+        },
+        onError: () => {
+          window.clearTimeout(fallbackTimer);
+          proceedToPull();
+        },
       });
     }, 350);
     return () => {
       window.clearTimeout(t);
+      window.clearTimeout(fallbackTimer);
       stopSantaVoice();
     };
   }, [stage, muted]);
@@ -226,9 +298,14 @@ export default function LetterScene({
       <div ref={mountRef} className="webgl-backdrop" aria-hidden="true" />
       <div className="cinematic-vignette soft" aria-hidden="true" />
 
-      {stage !== 'unfolded' ? (
+      {stage === 'intro' || stage === 'pulling' ? (
+        <div className="santa-dialogue-dock">
+          <div style={{ textAlign: 'center' }}>
+            <p className="santa-last-quote">“{INTRO_LINE}”</p>
+          </div>
+        </div>
+      ) : stage !== 'unfolded' ? (
         <div className="envelope-stage">
-          <p className="santa-last-quote">“{INTRO_LINE}”</p>
           <div
             className={`vintage-envelope ${stage === 'breaking' ? 'is-breaking' : ''}`}
             onClick={handleBreakSeal}

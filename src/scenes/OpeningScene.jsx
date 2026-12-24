@@ -7,7 +7,7 @@ const ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X
 
 export default function OpeningScene({ muted, hasStarted, onBeginExperience, onComplete }) {
   const mountRef = useRef(null);
-  const [phase, setPhase] = useState(hasStarted ? 'done' : 'idle'); // idle | ticking | chiming | done
+  const [phase, setPhase] = useState(hasStarted ? 'done' : 'ticking'); // ticking | chiming | done
   const [seconds, setSeconds] = useState(hasStarted ? 60 : 0);
   const [chimeCount, setChimeCount] = useState(hasStarted ? 12 : 0);
   const [transitioning, setTransitioning] = useState(false);
@@ -18,6 +18,21 @@ export default function OpeningScene({ muted, hasStarted, onBeginExperience, onC
   mutedRef.current = muted;
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
+
+  // Unlock Web Audio cleanly on first user interaction anywhere on the page
+  useEffect(() => {
+    const unlock = () => {
+      audioEngine.ensureContext();
+      audioEngine.setMuted(mutedRef.current);
+      onBeginExperience?.();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [onBeginExperience]);
 
   // 3D Snowy Mountain Landscape WebGL Canvas
   useEffect(() => {
@@ -204,15 +219,6 @@ export default function OpeningScene({ muted, hasStarted, onBeginExperience, onC
           </div>
         </div>
 
-        {phase === 'idle' && (
-          <div className="opening-cta">
-            <button type="button" className="gold-primary-btn" onClick={handleBegin}>
-              <span>Begin</span>
-              <span aria-hidden="true">✦</span>
-            </button>
-          </div>
-        )}
-
         {(phase === 'chiming' || phase === 'done') && (
           <div className="chime-overlay" aria-live="polite">
             <div className="chime-dots">
@@ -220,22 +226,24 @@ export default function OpeningScene({ muted, hasStarted, onBeginExperience, onC
                 <span key={idx} className={idx < chimeCount ? 'lit' : ''} />
               ))}
             </div>
-            <p className="chime-label">
-              {chimeCount < 12 ? `Midnight Chime ${chimeCount} of 12` : 'Midnight'}
-            </p>
-            {phase === 'done' && (
-              <div className="dialogue-actions">
-                <button type="button" className="ghost-pill-btn" onClick={handleBegin}>
-                  Replay
-                </button>
-                <button type="button" className="gold-primary-btn" onClick={handleFastForward}>
-                  <span>Continue</span>
-                  <span aria-hidden="true">→</span>
-                </button>
-              </div>
+            {chimeCount < 12 && (
+              <p className="chime-label">Midnight Chime {chimeCount} of 12</p>
             )}
           </div>
         )}
+      </div>
+
+      {/* Subtle corner controls (no centered text/buttons blocking the landscape & clock) */}
+      <div className="corner-controls">
+        {phase === 'done' && (
+          <button type="button" className="nav-ctrl-btn" onClick={handleBegin}>
+            Replay
+          </button>
+        )}
+        <button type="button" className="nav-ctrl-btn next" onClick={handleFastForward}>
+          <span>Continue</span>
+          <span aria-hidden="true">→</span>
+        </button>
       </div>
     </section>
   );

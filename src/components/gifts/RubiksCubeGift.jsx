@@ -194,7 +194,10 @@ export default function RubiksCubeGift({ state, onChange }) {
     scene.add(key, fill, backRim, new THREE.HemisphereLight('#ffffff', '#222b3a', 1.05));
 
     const puzzleRoot = new THREE.Group();
+    // Clean, steady isometric angle (no auto-rotation)
+    puzzleRoot.rotation.set(0.14, isPyra ? -0.32 : -0.42, 0);
     scene.add(puzzleRoot);
+    const puzzleRootRef = puzzleRoot;
 
     const pivot = new THREE.Group();
     puzzleRoot.add(pivot);
@@ -436,8 +439,6 @@ export default function RubiksCubeGift({ state, onChange }) {
           activeTurn = null;
           startNextTurn();
         }
-      } else if (!dragging) {
-        puzzleRoot.rotation.y += dt * 0.14;
       }
 
       renderer.render(scene, camera);

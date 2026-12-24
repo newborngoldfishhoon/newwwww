@@ -141,19 +141,19 @@ button {
   background: rgba(20, 30, 48, 0.85);
 }
 
-/* Bottom Navigation Bar */
-.cinematic-nav-bar {
+/* Bottom-Right Corner Navigation Bar */
+.cinematic-nav-bar,
+.corner-controls {
   position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 18px;
+  right: 20px;
   z-index: 45;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
+  gap: 10px;
+  padding: 7px 10px;
   border-radius: 999px;
-  background: rgba(8, 13, 24, 0.82);
+  background: rgba(8, 13, 24, 0.8);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(228, 193, 122, 0.25);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);

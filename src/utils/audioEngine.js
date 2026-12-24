@@ -322,6 +322,36 @@ class ChristmasAudioEngine {
       osc.stop(now + 0.65);
     } else if (type === 'clue') {
       [523.25, 622.25, 783.99].forEach((f, i) => this.playTone(f, 0.9, 0.05, 'sine', i * 0.12));
+    } else if (type === 'heartbeat') {
+      this.playTone(58, 0.14, 0.24, 'sine', 0);
+      this.playTone(48, 0.18, 0.18, 'sine', 0.16);
+    } else if (type === 'thunder') {
+      const dur = 1.4;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.45));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 180;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.32, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(lp);
+      lp.connect(g);
+      g.connect(this.masterGain);
+      src.start(now);
+    } else if (type === 'sting') {
+      // Non-graphic dramatic suspense chord sting
+      [146.83, 155.56, 220.0, 311.13].forEach((f) => this.playTone(f, 1.1, 0.075, 'sawtooth', 0));
+    } else if (type === 'slam') {
+      this.playTone(75, 0.28, 0.3, 'triangle', 0);
+      this.playTone(42, 0.35, 0.26, 'sine', 0.02);
+    } else if (type === 'flash') {
+      [880, 1174.66, 1567.98].forEach((f, i) => this.playTone(f, 0.45, 0.07, 'triangle', i * 0.04));
     } else if (type === 'warmth') {
       [261.63, 329.63, 392.0, 523.25, 659.25].forEach((f, i) => this.playTone(f, 1.5, 0.06, 'triangle', i * 0.09));
     }
