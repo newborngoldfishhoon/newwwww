@@ -8,17 +8,20 @@ import { speakAsSanta, stopSantaVoice } from '../utils/santaVoice';
 const INTRO_LINE = "Wait a minute... I almost forgot. There's one last gift.";
 
 export const LETTER_PARAGRAPHS = [
-  'Merry Christmas! ❤️',
-  "I don't know if I have ever properly thanked you for everything you've done for me.",
-  'You were there for me in ways I might not have appreciated enough at the time. Your care, your efforts, your kindness and all those little things meant more than words could ever explain.',
-  "I know things didn't turn out the way they should have. And somewhere along the way, I ended up hurting someone who never deserved that.",
-  'If I could change one thing, it would be the moments when my actions caused you pain.',
-  "I cannot undo the past, and I don't expect anything from you. I just want you to know that I genuinely appreciate everything you once did for me.",
-  'No matter how things are today, I hope life treats you kindly.',
-  'I hope you find happiness in little things, peace in difficult moments and countless reasons to smile.',
-  'You deserve all the beautiful things this world has to offer.',
-  'And tonight, on Christmas, I simply wanted to send you a little reminder that your kindness has never been meaningless.',
-  'Merry Christmas. Take care of yourself. ❤️',
+  'Merry Christmas, Ashu! ❤️',
+  "I don't know if I've ever properly thanked you for everything you've done for me, but today I really want to.",
+  "Honestly, main aaj jis position par hoon, jo kuch bhi seekh paayi hoon, aur apne andar jo bhi changes laa paayi hoon, usmein aapka bahut bada contribution hai. You've taught me so much, helped me grow, and brought me to a stage where I can do things I probably never thought I could. Aapne mere liye jitna kiya hai, shayad main kabhi words mein explain bhi nahi kar paaungi.",
+  "You've changed so many things in my life. You've given me countless reasons to be happy, supported me in ways I might not have appreciated enough, and made so many things better for me. And I genuinely want you to know that all of it means A LOT to me.",
+  "I'm really sorry ki main abhi bhi unintentionally aapko hurt kar deti hoon. I never mean to do that, and I never want my actions to make you feel otherwise. Maybe I haven't been very good at expressing how much you mean to me, aur shayad isi wajah se aapko bahut kuch sehna bhi pada. But please know that I genuinely respect you, value you and care about you a lot.",
+  "Aap mere liye bahut important ho, Ashu, and I don't think I've ever properly made you realise that. Main aapke liye hamesha achha hi chahti hoon. Aapki happiness, your dreams, your achievements everything matters to me. And all those plans we've made together, I still want to do them. I haven't stopped wanting those little things we once talked about.",
+  "And there's something else I really wish for. I hope humara bond phir se pehle jaisa ho jaaye. Not forcefully, not because we have to, but naturally. I miss those random conversations, din se raat tk baatien stupid jokes, ek dusre ki khinchai, padhai-likhai, sharing random things and talking about absolutely nothing. I miss how we used to talk about everything without even thinking twice.",
+  "I really hope ek din hum phir se waise hi baatein kar paayein. I know there's no possibility but , if things can become same again, but if there's a possibility, I'd genuinely love that.",
+  "And one thing I want you to know is that I'll always wish the best for you. I know life changes, people change and things don't always go according to our plans. If someday someone special comes into your life, I hope you feel comfortable enough to share that with me too. I'd genuinely want to know.",
+  "I don't want to force anything or expect anything from you. I just don't want the bond we've built and everything we've shared to become meaningless.",
+  "Maybe I don't express things properly, maybe my actions don't always reflect what I feel, but you have genuinely made a difference in my life. And I'll always be grateful for that, Ashu.",
+  "I hope this Christmas brings you happiness, peace, success and everything you've been wishing for.",
+  "Thank you for being there, for believing in me, for teaching me so much and for bringing out a version of me that I'm proud of.",
+  'Merry Christmas once again, Ashu. You mean a lot to me. Please take care of yourself. ❤️',
 ];
 
 export default function LetterScene({
@@ -355,6 +358,11 @@ export default function LetterScene({
                 (para, idx) => (
                   <p
                     key={idx}
+                    ref={(el) => {
+                      if (el && activePara === idx) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                      }
+                    }}
                     className={`letter-para ${idx === 0 || idx === LETTER_PARAGRAPHS.length - 1 ? 'salutation' : ''} ${
                       activePara === idx ? 'is-speaking' : ''
                     }`}
