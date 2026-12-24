@@ -116,7 +116,7 @@ export default function App() {
       );
     }
     if (screenIndex === 1) {
-      return <RoomArrivalScene onEnterGreeting={() => goToScreen(2)} />;
+      return <RoomArrivalScene muted={muted} onEnterGreeting={() => goToScreen(2)} />;
     }
     if (screenIndex === 2) {
       return <SantaGreetingScene muted={muted} onOpenGifts={() => goToScreen(3)} />;

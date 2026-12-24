@@ -4,11 +4,14 @@ import { createSnowyNightWorld } from '../three/WinterEnvironment';
 import { createReindeerSleigh } from '../three/ReindeerSleigh';
 import { getWoodTexture, getVelvetTexture } from '../utils/proceduralTextures';
 import { audioEngine } from '../utils/audioEngine';
+import { speakAsSanta, stopSantaVoice } from '../utils/santaVoice';
 
-export default function RoomArrivalScene({ onEnterGreeting }) {
+export default function RoomArrivalScene({ muted, onEnterGreeting }) {
   const mountRef = useRef(null);
   const [arrived, setArrived] = useState(false);
-  const [stageText, setStageText] = useState('Stepping inside the warm room…');
+  const [knocking, setKnocking] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
 
   useEffect(() => {
     const container = mountRef.current;
@@ -183,6 +186,9 @@ export default function RoomArrivalScene({ onEnterGreeting }) {
     let rafId = 0;
     let bellsPlayed = false;
     let arrivedFlag = false;
+    let footstepsTimer = 0;
+    let knockTimer = 0;
+    let voiceTimer = 0;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
@@ -205,11 +211,10 @@ export default function RoomArrivalScene({ onEnterGreeting }) {
 
       if (camT > 0.45 && !bellsPlayed) {
         bellsPlayed = true;
-        setStageText('Outside the frosted window, sleigh bells echo across the peaks…');
         audioEngine.playSleighBells();
       }
 
-      // Phase 2 (2.2s - 8.2s): Santa & Reindeer Sleigh glide from left sky and stop outside the window
+      // Phase 2 (2.0s - 7.8s): Santa & Reindeer Sleigh glide from left sky and stop outside the window
       const sleighT = Math.min(Math.max((elapsed - 2.0) / 5.8, 0), 1);
       const sleighEase = 1 - Math.pow(1 - sleighT, 3);
       sleighRig.group.position.x = -28 + sleighEase * 26.8; // stops gently at x = -1.2 right outside window
@@ -220,8 +225,21 @@ export default function RoomArrivalScene({ onEnterGreeting }) {
 
       if (sleighT >= 0.98 && !arrivedFlag) {
         arrivedFlag = true;
-        setArrived(true);
-        setStageText('Santa’s sleigh has landed outside your window.');
+        // Santa walks up to the door through the snow, then knocks gently to come inside
+        footstepsTimer = window.setTimeout(() => {
+          audioEngine.playSnowFootsteps(4);
+        }, 250);
+        knockTimer = window.setTimeout(() => {
+          setKnocking(true);
+          audioEngine.playDoorKnock(3);
+          setArrived(true);
+        }, 2200);
+        voiceTimer = window.setTimeout(() => {
+          setKnocking(false);
+          speakAsSanta('Ho ho... anyone awake? May I come inside?', {
+            muted: mutedRef.current,
+          });
+        }, 3050);
       }
 
       renderer.render(scene, camera);
@@ -238,6 +256,10 @@ export default function RoomArrivalScene({ onEnterGreeting }) {
 
     return () => {
       cancelAnimationFrame(rafId);
+      window.clearTimeout(footstepsTimer);
+      window.clearTimeout(knockTimer);
+      window.clearTimeout(voiceTimer);
+      stopSantaVoice();
       window.removeEventListener('resize', onResize);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -251,16 +273,19 @@ export default function RoomArrivalScene({ onEnterGreeting }) {
       <div ref={mountRef} className="webgl-backdrop" aria-hidden="true" />
       <div className="cinematic-vignette soft" aria-hidden="true" />
 
-      <div className="scene-hud-top">
-        <span className="scene-pill">{stageText}</span>
-      </div>
-
       {arrived && (
         <div className="scene-arrival-cta">
-          <div className="arrival-glass-card">
-            <p className="arrival-quote">“Ho ho ho… look who made it through the snow.”</p>
-            <button type="button" className="gold-primary-btn" onClick={onEnterGreeting}>
-              <span>Meet Santa Inside</span>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className={`gold-primary-btn ${knocking ? 'is-knocking' : ''}`}
+              onClick={() => {
+                audioEngine.ensureContext();
+                stopSantaVoice();
+                onEnterGreeting();
+              }}
+            >
+              <span>Let Santa Inside</span>
               <span aria-hidden="true">→</span>
             </button>
           </div>

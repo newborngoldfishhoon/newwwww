@@ -115,6 +115,88 @@ class ChristmasAudioEngine {
     }
   }
 
+  playSnowFootsteps(steps = 4) {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    for (let i = 0; i < steps; i++) {
+      const t = now + i * 0.48;
+      const proximity = 0.45 + (i / Math.max(1, steps - 1)) * 0.55;
+
+      // Crunchy snow noise burst
+      const dur = 0.19;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let s = 0; s < data.length; s++) {
+        const env = Math.sin((s / data.length) * Math.PI);
+        data[s] = (Math.random() * 2 - 1) * env;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1150, t);
+      bp.Q.value = 0.9;
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.11 * proximity, t);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.masterGain);
+      noise.start(t);
+
+      // Soft boot thud + gentle sleigh bell jingle per step
+      this.playTone(92, 0.12, 0.07 * proximity, 'sine', i * 0.48);
+      this.playTone(2960 + (i % 2) * 180, 0.22, 0.014 * proximity, 'sine', i * 0.48 + 0.03);
+    }
+  }
+
+  playDoorKnock(knocks = 3) {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const offsets = knocks === 3 ? [0, 0.26, 0.52] : Array.from({ length: knocks }, (_, i) => i * 0.26);
+
+    offsets.forEach((off) => {
+      const t = now + off;
+
+      // Resonant oak door body thud
+      const bodyOsc = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      bodyOsc.type = 'triangle';
+      bodyOsc.frequency.setValueAtTime(145, t);
+      bodyOsc.frequency.exponentialRampToValueAtTime(64, t + 0.11);
+      bodyGain.gain.setValueAtTime(0.0001, t);
+      bodyGain.gain.linearRampToValueAtTime(0.32, t + 0.006);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      bodyOsc.connect(bodyGain);
+      bodyGain.connect(this.masterGain);
+      bodyOsc.start(t);
+      bodyOsc.stop(t + 0.18);
+
+      // Wood panel cavity knock transient
+      const knockDur = 0.07;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * knockDur), ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.012));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 540;
+      filter.Q.value = 2.4;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.24, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + knockDur);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(this.masterGain);
+      src.start(t);
+    });
+  }
+
   playGiftOpen() {
     if (!this.canPlay()) return;
     const ctx = this.ctx;
