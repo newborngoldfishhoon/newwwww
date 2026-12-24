@@ -1,0 +1,422 @@
+// Centralized Web Audio API engine. Never auto-plays before user gesture.
+
+class ChristmasAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.masterGain = null;
+    this.unlocked = false;
+  }
+
+  ensureContext() {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      try {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : 0.85;
+        this.masterGain.connect(this.ctx.destination);
+      } catch {
+        return null;
+      }
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    this.unlocked = true;
+    return this.ctx;
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  canPlay() {
+    return this.unlocked && !this.muted && this.ensureContext() !== null;
+  }
+
+  playTick(isTock = false) {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(isTock ? 980 : 1240, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.035);
+    filter.type = 'bandpass';
+    filter.frequency.value = isTock ? 1400 : 1850;
+    filter.Q.value = 3;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  }
+
+  playChime(chimeIndex = 1) {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    // Deep Westminster-style warm midnight bell harmonics
+    const baseFreqs = [293.66, 329.63, 369.99, 246.94];
+    const base = chimeIndex === 12 ? 293.66 : baseFreqs[(chimeIndex - 1) % baseFreqs.length];
+    const partials = [
+      { ratio: 0.5, amp: 0.14, dur: 2.8 },
+      { ratio: 1.0, amp: 0.18, dur: 2.6 },
+      { ratio: 2.0, amp: 0.08, dur: 1.9 },
+      { ratio: 2.4, amp: 0.05, dur: 1.4 },
+      { ratio: 3.0, amp: 0.035, dur: 1.1 },
+    ];
+    partials.forEach(({ ratio, amp, dur }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base * ratio, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(amp * (chimeIndex === 12 ? 1.15 : 1), now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+    });
+  }
+
+  playSleighBells() {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const bellFreqs = [2637, 3136, 3520, 4186, 4698];
+    for (let i = 0; i < 6; i++) {
+      const t = now + i * 0.11;
+      bellFreqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f + (i % 2) * 35 + idx * 12, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.016, t + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(t);
+        osc.stop(t + 0.3);
+      });
+    }
+  }
+
+  playGiftOpen() {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.075;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.08, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.95);
+    });
+  }
+
+  playWaxBreak() {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    // Crisp wax snap
+    const bufferSize = Math.floor(ctx.sampleRate * 0.12);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.018));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1800;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    noise.start(now);
+
+    // Gentle paper unfold shimmer
+    this.playTone(587.33, 0.85, 0.045, 'sine', 0.12);
+    this.playTone(880, 1.1, 0.035, 'sine', 0.22);
+  }
+
+  playTone(freq, duration = 0.4, volume = 0.08, type = 'sine', delay = 0) {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(t);
+    osc.stop(t + duration + 0.03);
+  }
+
+  playWoodMove(isCapture = false) {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(isCapture ? 210 : 155, now);
+    osc.frequency.exponentialRampToValueAtTime(62, now + 0.09);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  playCubeTurn() {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(480, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.045);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  }
+
+  playHorrorCue(type = 'creak') {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    if (type === 'creak') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(92, now);
+      osc.frequency.linearRampToValueAtTime(138, now + 0.25);
+      osc.frequency.linearRampToValueAtTime(76, now + 0.55);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.05, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.65);
+    } else if (type === 'clue') {
+      [523.25, 622.25, 783.99].forEach((f, i) => this.playTone(f, 0.9, 0.05, 'sine', i * 0.12));
+    } else if (type === 'warmth') {
+      [261.63, 329.63, 392.0, 523.25, 659.25].forEach((f, i) => this.playTone(f, 1.5, 0.06, 'triangle', i * 0.09));
+    }
+  }
+
+  playInstrument(instrument, freq, options = {}) {
+    if (!this.canPlay()) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const triggerVoice = (wave, f, dur, vol, cutoff = 4200, attack = 0.01, detune = 0) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(f, now);
+      if (detune) osc.detune.setValueAtTime(detune, now);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(cutoff, now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(350, cutoff * 0.35), now + dur);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+    };
+
+    switch (instrument) {
+      case 'Acoustic Guitar':
+        triggerVoice('triangle', freq, 1.15, 0.14, 2400, 0.006);
+        triggerVoice('sawtooth', freq * 2, 0.45, 0.04, 1800, 0.004);
+        break;
+      case 'Electric Guitar': {
+        const overdrive = options.overdrive ?? true;
+        triggerVoice('sawtooth', freq, 1.35, overdrive ? 0.11 : 0.09, overdrive ? 3400 : 2100, 0.008, 4);
+        triggerVoice('square', freq * 0.5, 1.1, 0.04, 1400, 0.01);
+        break;
+      }
+      case 'Piano':
+        triggerVoice('triangle', freq, 1.4, 0.15, 3800, 0.005);
+        triggerVoice('sine', freq * 2, 0.9, 0.06, 4600, 0.004);
+        triggerVoice('sine', freq * 3, 0.5, 0.025, 5000, 0.004);
+        break;
+      case 'Keyboard':
+        triggerVoice('sine', freq, 1.2, 0.13, 2800, 0.01);
+        triggerVoice('triangle', freq * 2, 0.85, 0.06, 3200, 0.01, 6);
+        break;
+      case 'Drums':
+      case 'Electronic Drum Pad': {
+        const drumType = options.drumType || 'snare';
+        if (drumType === 'kick' || drumType === '808') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(drumType === '808' ? 120 : 155, now);
+          osc.frequency.exponentialRampToValueAtTime(drumType === '808' ? 38 : 44, now + 0.28);
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + (drumType === '808' ? 0.55 : 0.32));
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.6);
+        } else if (drumType === 'hihat' || drumType === 'crash' || drumType === 'ride') {
+          const dur = drumType === 'crash' ? 0.85 : drumType === 'ride' ? 0.5 : 0.09;
+          const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < ch.length; i++) {
+            ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * (dur * 0.35)));
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = drumType === 'hihat' ? 6800 : 4200;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          src.connect(hp);
+          hp.connect(gain);
+          gain.connect(this.masterGain);
+          src.start(now);
+        } else if (drumType === 'tom1' || drumType === 'tom2' || drumType === 'bass') {
+          const startF = drumType === 'tom1' ? 210 : drumType === 'tom2' ? 145 : 95;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(startF, now);
+          osc.frequency.exponentialRampToValueAtTime(startF * 0.52, now + 0.22);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else {
+          // Snare / Clap / Synth perc
+          const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.18), ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < ch.length; i++) {
+            ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.045));
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = drumType === 'clap' ? 1600 : 2200;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.2, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(this.masterGain);
+          src.start(now);
+          if (drumType !== 'clap') triggerVoice('triangle', freq || 185, 0.11, 0.14, 1200, 0.002);
+        }
+        break;
+      }
+      case 'Violin':
+        triggerVoice('sawtooth', freq, 1.15, 0.09, 2600, 0.12, -3);
+        triggerVoice('sawtooth', freq, 1.15, 0.08, 2400, 0.14, 4);
+        break;
+      case 'Flute':
+        triggerVoice('sine', freq, 0.95, 0.15, 3200, 0.06);
+        triggerVoice('sine', freq * 2, 0.7, 0.03, 3500, 0.08);
+        break;
+      case 'Saxophone':
+        triggerVoice('sawtooth', freq, 0.9, 0.11, 1850, 0.04, 3);
+        triggerVoice('square', freq * 0.5, 0.85, 0.04, 1100, 0.05);
+        break;
+      case 'Trumpet':
+        triggerVoice('sawtooth', freq, 0.75, 0.12, 3400, 0.025);
+        triggerVoice('square', freq, 0.7, 0.045, 2900, 0.025, 2);
+        break;
+      case 'Xylophone':
+        triggerVoice('sine', freq * 2, 0.48, 0.16, 6500, 0.002);
+        triggerVoice('triangle', freq * 4, 0.18, 0.05, 7000, 0.002);
+        break;
+      case 'Tabla': {
+        const stroke = options.drumType || 'na';
+        const baseF = stroke === 'ge' ? 92 : stroke === 'tun' ? 240 : stroke === 'tin' ? 320 : 285;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseF * 1.18, now);
+        osc.frequency.exponentialRampToValueAtTime(baseF, now + 0.09);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + (stroke === 'ge' ? 0.45 : 0.32));
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.5);
+        if (stroke === 'na' || stroke === 'dha') triggerVoice('triangle', baseF * 2.02, 0.24, 0.08, 3200, 0.002);
+        break;
+      }
+      case 'Sitar':
+        triggerVoice('sawtooth', freq, 1.45, 0.09, 3600, 0.004, 7);
+        triggerVoice('triangle', freq * 2, 1.2, 0.06, 4800, 0.005, -5);
+        triggerVoice('sine', 130.81, 1.6, 0.035, 1100, 0.01); // sympathetic drone
+        break;
+      case 'Ukulele':
+        triggerVoice('triangle', freq * 1.5, 0.72, 0.14, 3400, 0.005);
+        triggerVoice('sine', freq * 3, 0.32, 0.04, 4400, 0.005);
+        break;
+      case 'Synthesizer': {
+        const wave = options.wave || 'sawtooth';
+        const cutoff = options.cutoff || 2600;
+        triggerVoice(wave, freq, 1.1, 0.11, cutoff, 0.02, 6);
+        triggerVoice(wave, freq, 1.1, 0.09, cutoff, 0.02, -6);
+        break;
+      }
+      default:
+        triggerVoice('triangle', freq, 0.8, 0.12);
+    }
+  }
+}
+
+export const audioEngine = new ChristmasAudioEngine();
