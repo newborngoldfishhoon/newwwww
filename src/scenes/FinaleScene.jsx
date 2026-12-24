@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { createSnowyNightWorld } from '../three/WinterEnvironment';
 import { createDetailedSanta } from '../three/SantaModel';
+import { updateResponsiveCamera } from '../three/responsiveCamera';
 import { createReindeerSleigh } from '../three/ReindeerSleigh';
 import { audioEngine } from '../utils/audioEngine';
 
@@ -36,6 +37,7 @@ export default function FinaleScene({ muted, onRestart }) {
     scene.fog = new THREE.FogExp2('#081426', 0.011);
 
     const camera = new THREE.PerspectiveCamera(48, container.clientWidth / container.clientHeight, 0.1, 260);
+    updateResponsiveCamera(camera, container, 48, 74);
     camera.position.set(0, 3.3, 14.2);
     camera.lookAt(0, 2.8, -6);
 
@@ -201,8 +203,7 @@ export default function FinaleScene({ muted, onRestart }) {
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
+      updateResponsiveCamera(camera, container, 48, 74);
       renderer.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener('resize', onResize);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createDetailedSanta } from '../three/SantaModel';
 import { createCozyRoomBackdrop } from '../three/CozyRoomBackdrop';
 import { speakAsSanta, stopSantaVoice } from '../utils/santaVoice';
+import { updateResponsiveCamera } from '../three/responsiveCamera';
 
 const GREETING_TEXT =
   'Ho ho ho! Merry Christmas, my friend! Oh, it feels wonderful to come inside by this crackling fire. I have packed my bag with some very special surprises just for you—are you ready to see what I brought?';
@@ -26,6 +27,7 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
     scene.fog = new THREE.FogExp2('#21130f', 0.025);
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+    updateResponsiveCamera(camera, container, 42, 72);
     camera.position.set(0.25, 2.0, 5.4);
     camera.lookAt(0, 1.45, -0.4);
 
@@ -65,8 +67,7 @@ export default function SantaGreetingScene({ muted, onOpenGifts }) {
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
+      updateResponsiveCamera(camera, container, 42, 72);
       renderer.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener('resize', onResize);

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createDetailedSanta } from '../three/SantaModel';
 import { createCozyRoomBackdrop } from '../three/CozyRoomBackdrop';
 import { createWrappedGiftBox } from '../three/GiftBox3D';
+import { updateResponsiveCamera } from '../three/responsiveCamera';
 import { createGift3DObject } from '../three/GiftObjects3D';
 import { getVelvetTexture } from '../utils/proceduralTextures';
 import { audioEngine } from '../utils/audioEngine';
@@ -103,6 +104,7 @@ export default function GiftStageScene({
     scene.fog = new THREE.FogExp2('#21130f', 0.026);
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 80);
+    updateResponsiveCamera(camera, container, 42, 72);
     camera.position.set(0.3, 2.35, 5.85);
     camera.lookAt(0, 1.35, 0);
 
@@ -225,7 +227,8 @@ export default function GiftStageScene({
       }
 
       const zooming = phaseRef.current === 'opening' || phaseRef.current === 'revealed' || phaseRef.current === 'opened3d';
-      const targetZ = zooming ? 4.65 : 5.85;
+      const portraitPad = camera.aspect < 0.85 ? 0.9 : 0;
+      const targetZ = (zooming ? 4.65 : 5.85) + portraitPad;
       const targetX = zooming ? 0.58 : 0.25;
       const targetY = zooming ? 2.82 : 2.35;
       camera.position.z += (targetZ - camera.position.z) * 0.04;
@@ -239,8 +242,7 @@ export default function GiftStageScene({
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
+      updateResponsiveCamera(camera, container, 42, 72);
       renderer.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener('resize', onResize);

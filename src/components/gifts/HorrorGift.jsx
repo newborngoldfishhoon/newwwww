@@ -1304,16 +1304,7 @@ export default function HorrorGift({ state, onChange }) {
       )}
 
       {/* Effortless Bottom-Left 3D Exploration + Smart Grab (`✋`) Controls */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '16px',
-          left: '16px',
-          display: 'flex',
-          gap: '8px',
-          zIndex: 25,
-        }}
-      >
+      <div className="horror-controls-bar">
         <button
           type="button"
           className="chip-btn"

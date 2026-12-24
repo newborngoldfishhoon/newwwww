@@ -4,6 +4,7 @@ import { createDetailedSanta } from '../three/SantaModel';
 import { createCozyRoomBackdrop } from '../three/CozyRoomBackdrop';
 import { audioEngine } from '../utils/audioEngine';
 import { speakAsSanta, stopSantaVoice } from '../utils/santaVoice';
+import { updateResponsiveCamera } from '../three/responsiveCamera';
 
 const INTRO_LINE = "Wait a minute... I almost forgot. There's one last gift.";
 
@@ -65,6 +66,7 @@ export default function LetterScene({
     scene.fog = new THREE.FogExp2('#21130f', 0.028);
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 60);
+    updateResponsiveCamera(camera, container, 42, 72);
     camera.position.set(0, 1.85, 5.4);
     camera.lookAt(0, 1.5, -0.3);
 
@@ -183,8 +185,7 @@ export default function LetterScene({
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
+      updateResponsiveCamera(camera, container, 42, 72);
       renderer.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener('resize', onResize);

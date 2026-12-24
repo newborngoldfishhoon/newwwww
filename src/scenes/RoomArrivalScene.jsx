@@ -5,6 +5,7 @@ import { createReindeerSleigh } from '../three/ReindeerSleigh';
 import { getWoodTexture, getVelvetTexture } from '../utils/proceduralTextures';
 import { audioEngine } from '../utils/audioEngine';
 import { speakAsSanta, stopSantaVoice } from '../utils/santaVoice';
+import { updateResponsiveCamera } from '../three/responsiveCamera';
 
 export default function RoomArrivalScene({ muted, onEnterGreeting }) {
   const mountRef = useRef(null);
@@ -21,6 +22,7 @@ export default function RoomArrivalScene({ muted, onEnterGreeting }) {
     scene.fog = new THREE.FogExp2('#0c192c', 0.009);
 
     const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 280);
+    updateResponsiveCamera(camera, container, 50, 74);
     camera.position.set(0, 2.1, 8.8);
     camera.lookAt(0, 2.3, -12);
 
@@ -266,8 +268,7 @@ export default function RoomArrivalScene({ muted, onEnterGreeting }) {
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
+      updateResponsiveCamera(camera, container, 50, 74);
       renderer.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener('resize', onResize);
