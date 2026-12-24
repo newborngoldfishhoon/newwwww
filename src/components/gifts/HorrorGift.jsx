@@ -552,7 +552,7 @@ export default function HorrorGift({ state, onChange }) {
       grp.position.set(x, 0, z);
       grp.rotation.y = rotY;
 
-      // Open-top wooden crate walls (front wall has slats so bones peek out)
+      // Solid sealed wooden crate walls (bones hidden completely until opened!)
       const wallBottom = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 0.78), crateWoodMat);
       wallBottom.position.y = 0.03;
       const wallBack = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.62, 0.07), crateWoodMat);
@@ -561,16 +561,17 @@ export default function HorrorGift({ state, onChange }) {
       wallLeft.position.set(-0.495, 0.34, 0);
       const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.78), crateWoodMat);
       wallRight.position.set(0.495, 0.34, 0);
-      const frontLow = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.28, 0.07), crateWoodMat);
-      frontLow.position.set(0, 0.17, 0.355);
-      const frontTopBar = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.1, 0.07), crateWoodMat);
-      frontTopBar.position.set(0, 0.6, 0.355);
+      const wallFront = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.62, 0.07), crateWoodMat);
+      wallFront.position.set(0, 0.34, 0.355);
+      const crateClasp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.04), goldMat);
+      crateClasp.position.set(0, 0.56, 0.39);
       const innerVoid = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.2, 0.62), hollowMat);
       innerVoid.position.set(0, 0.16, 0);
 
-      // Skull + crossed bones + ribcage resting inside the crate
+      // Skull + crossed bones + ribcage hidden inside until opened
       const bonesGroup = new THREE.Group();
-      bonesGroup.position.set(0, 0.3, 0);
+      bonesGroup.position.set(0, 0.38, 0);
+      bonesGroup.visible = false;
       const skull = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), boneMat);
       skull.scale.set(0.88, 1.05, 0.98);
       skull.position.set(-0.14, 0.08, 0.05);
@@ -634,7 +635,7 @@ export default function HorrorGift({ state, onChange }) {
       crawler.add(crSkull, crEyeL, crEyeR, crTorso);
       crawler.visible = false;
 
-      grp.add(wallBottom, wallBack, wallLeft, wallRight, frontLow, frontTopBar, innerVoid, bonesGroup, crateGlow, lidPivot, crawler);
+      grp.add(wallBottom, wallBack, wallLeft, wallRight, wallFront, crateClasp, innerVoid, bonesGroup, crateGlow, lidPivot, crawler);
       register(grp, crateId, null, new THREE.Vector3(x, 0.5, z), [1.45, 1.4, 1.25]);
       scene.add(grp);
       return { grp, lidPivot, bonesGroup, crateGlow, crawler, burstUntil: 0, pos: new THREE.Vector3(x, 0.5, z) };
@@ -756,11 +757,10 @@ export default function HorrorGift({ state, onChange }) {
       audioEngine.ensureContext();
       audioEngine.playHorrorCue('crate');
       crateObj.burstUntil = now + 1.4;
-      triggerBats(new THREE.Vector3(crateObj.pos.x, 0.72, crateObj.pos.z));
       if (!wasOpen) {
         window.setTimeout(() => {
           triggerScare();
-        }, 260);
+        }, 220);
         saveProgress();
       }
     };
@@ -771,7 +771,6 @@ export default function HorrorGift({ state, onChange }) {
 
       if (id === 'painting' && !pr.paintingSlid) {
         pr.paintingSlid = true;
-        triggerBats(new THREE.Vector3(-3.1, 2.0, -1.8));
         triggerScare();
         saveProgress();
       } else if (id === 'boneCrate1') {
@@ -788,7 +787,6 @@ export default function HorrorGift({ state, onChange }) {
         saveProgress();
       } else if (id === 'musicBox' && pr.hasKey && !pr.musicBoxOpen) {
         audioEngine.playHorrorCue('musicbox');
-        triggerBats(new THREE.Vector3(0, 2.6, -7.8));
         pr.musicBoxOpen = true;
         unlockChit(2);
       } else if (id === 'illusionPortal' && !pr.illusionBroken) {
@@ -925,7 +923,7 @@ export default function HorrorGift({ state, onChange }) {
     let lastStep = 0;
     let nextStorm = 4.5;
     let nextIllusion = 5.5;
-    let nextAmbientBats = 12.5;
+    let nextAmbientBats = 7.0;
     let stormBurst = 0;
     let huntTimer = 4.5;
     let huntLeft = 0;
@@ -949,13 +947,14 @@ export default function HorrorGift({ state, onChange }) {
       secretDoorPivot.rotation.y = THREE.MathUtils.lerp(secretDoorPivot.rotation.y, pr.booksSolved ? -1.4 : 0, 0.06);
       atticDoorPivot.rotation.y = THREE.MathUtils.lerp(atticDoorPivot.rotation.y, stageRef.current === 'chase' ? -1.5 : 0, 0.08);
 
-      // Animate Bone Crates (open lid + rising bone crawler entity)
+      // Animate Bone Crates (bones hidden until user opens it, lid swings open & creature lunges out)
       [
         { obj: boneCrate1, isOpen: pr.crate1Open },
         { obj: boneCrate2, isOpen: pr.crate2Open },
       ].forEach(({ obj, isOpen }) => {
+        obj.bonesGroup.visible = isOpen;
         obj.lidPivot.rotation.x = THREE.MathUtils.lerp(obj.lidPivot.rotation.x, isOpen ? -1.82 : 0, 0.14);
-        obj.crateGlow.intensity = isOpen ? 1.4 + Math.sin(elapsed * 7) * 0.4 : 0.28;
+        obj.crateGlow.intensity = isOpen ? 1.5 + Math.sin(elapsed * 7) * 0.4 : 0;
         if (elapsed < obj.burstUntil) {
           const prog = 1 - (obj.burstUntil - elapsed) / 1.4;
           obj.crawler.visible = true;
@@ -967,16 +966,7 @@ export default function HorrorGift({ state, onChange }) {
         }
       });
 
-      // Trigger Bone Crate automatically if player walks close without clicking!
-      if (stageRef.current === 'explore') {
-        if (!pr.crate1Open && Math.hypot(boneCrate1.pos.x - p.x, boneCrate1.pos.z - p.z) < 2.6) {
-          openBoneCrate(1);
-        } else if (pr.booksSolved && !pr.crate2Open && Math.hypot(boneCrate2.pos.x - p.x, boneCrate2.pos.z - p.z) < 2.6) {
-          openBoneCrate(2);
-        }
-      }
-
-      // Animate 14 Flying Bats
+      // Animate 14 Flying Bats (unpredictable surprise swoops anytime!)
       bats.forEach((b) => {
         if (elapsed < b.activeUntil) {
           b.group.visible = true;
@@ -997,9 +987,16 @@ export default function HorrorGift({ state, onChange }) {
         nextIllusion = elapsed + 7.5 + Math.random() * 5.5;
         triggerIllusionPresence(Math.random() > 0.45 ? 'dart' : 'peek');
       }
-      if (stageRef.current === 'explore' && elapsed > nextAmbientBats) {
-        nextAmbientBats = elapsed + 13 + Math.random() * 7;
-        triggerBats(null);
+      if (elapsed > nextAmbientBats) {
+        nextAmbientBats = elapsed + 8.5 + Math.random() * 7;
+        const sideOffset = (Math.random() - 0.5) * 3.8;
+        triggerBats(
+          new THREE.Vector3(
+            p.x + sideOffset,
+            2.1 + Math.random() * 0.9,
+            p.z - Math.cos(p.yaw) * (4.5 + Math.random() * 3)
+          )
+        );
       }
 
       if (elapsed < stalkerUntil && stalkerMode) {
@@ -1052,7 +1049,8 @@ export default function HorrorGift({ state, onChange }) {
           if (sp.id === 'rug' && pr.rugPulled) return;
           if (sp.id === 'key' && (!pr.rugPulled || pr.hasKey)) return;
           if (sp.id === 'musicBox' && (!pr.hasKey || pr.musicBoxOpen)) return;
-          if (sp.id === 'boneCrate2' && !pr.booksSolved) return;
+          if (sp.id === 'boneCrate1' && pr.crate1Open) return;
+          if (sp.id === 'boneCrate2' && (!pr.booksSolved || pr.crate2Open)) return;
           if (sp.id === 'illusionPortal' && (!pr.musicBoxOpen || pr.illusionBroken || pr.booksSolved)) return;
           if (sp.id === 'book' && (!pr.musicBoxOpen || pr.booksSolved)) return;
           if (sp.id === 'clock' && (!pr.booksSolved || pr.clockStep >= 3)) return;

@@ -20,27 +20,69 @@ export function createWrappedGiftBox(palette = 'crimson') {
   });
 
   const interiorMat = new THREE.MeshStandardMaterial({
-    color: '#221414',
-    roughness: 0.8,
-    side: THREE.BackSide,
+    color: '#2a1617',
+    roughness: 0.88,
   });
 
-  // Lower open-top box shell
-  const boxBody = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.05, 1.7), boxMat);
-  boxBody.position.y = 0.525;
-  boxBody.castShadow = true;
-  root.add(boxBody);
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: '#f4e3c1',
+    roughness: 0.65,
+  });
 
-  const innerVoid = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.0, 1.62), interiorMat);
-  innerVoid.position.y = 0.55;
-  root.add(innerVoid);
+  // Hollow open-top lower box (bottom + 4 walls + inner lining)
+  const w = 1.7;
+  const h = 1.05;
+  const t = 0.07;
 
-  // Side ribbons on lower box
-  const sideRibbonA = new THREE.Mesh(new THREE.BoxGeometry(1.73, 1.06, 0.2), ribbonMat);
-  sideRibbonA.position.y = 0.525;
-  const sideRibbonB = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.06, 1.73), ribbonMat);
-  sideRibbonB.position.y = 0.525;
-  root.add(sideRibbonA, sideRibbonB);
+  const bottomOuter = new THREE.Mesh(new THREE.BoxGeometry(w, t, w), boxMat);
+  bottomOuter.position.y = t / 2;
+  bottomOuter.castShadow = true;
+
+  const innerFloor = new THREE.Mesh(new THREE.PlaneGeometry(w - t * 2, w - t * 2), interiorMat);
+  innerFloor.rotation.x = -Math.PI / 2;
+  innerFloor.position.y = t + 0.004;
+  root.add(bottomOuter, innerFloor);
+
+  const wallSpecs = [
+    { size: [w, h, t], pos: [0, h / 2, w / 2 - t / 2], innerSize: [w - t * 2, h - t], innerPos: [0, h / 2 + t / 2, w / 2 - t - 0.003], innerRotY: Math.PI },
+    { size: [w, h, t], pos: [0, h / 2, -w / 2 + t / 2], innerSize: [w - t * 2, h - t], innerPos: [0, h / 2 + t / 2, -w / 2 + t + 0.003], innerRotY: 0 },
+    { size: [t, h, w - t * 2], pos: [-w / 2 + t / 2, h / 2, 0], innerSize: [w - t * 2, h - t], innerPos: [-w / 2 + t + 0.003, h / 2 + t / 2, 0], innerRotY: Math.PI / 2 },
+    { size: [t, h, w - t * 2], pos: [w / 2 - t / 2, h / 2, 0], innerSize: [w - t * 2, h - t], innerPos: [w / 2 - t - 0.003, h / 2 + t / 2, 0], innerRotY: -Math.PI / 2 },
+  ];
+
+  wallSpecs.forEach((ws) => {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(...ws.size), boxMat);
+    wall.position.set(...ws.pos);
+    wall.castShadow = true;
+    const lining = new THREE.Mesh(new THREE.PlaneGeometry(...ws.innerSize), interiorMat);
+    lining.position.set(...ws.innerPos);
+    lining.rotation.y = ws.innerRotY;
+    root.add(wall, lining);
+  });
+
+  // Clean light inner cardboard rim along the open top edge so hollowness reads unmistakably
+  [
+    { size: [w - t * 0.4, 0.014, t * 0.85], pos: [0, h + 0.003, w / 2 - t / 2] },
+    { size: [w - t * 0.4, 0.014, t * 0.85], pos: [0, h + 0.003, -w / 2 + t / 2] },
+    { size: [t * 0.85, 0.014, w - t * 1.4], pos: [-w / 2 + t / 2, h + 0.003, 0] },
+    { size: [t * 0.85, 0.014, w - t * 1.4], pos: [w / 2 - t / 2, h + 0.003, 0] },
+  ].forEach((r) => {
+    const rimStrip = new THREE.Mesh(new THREE.BoxGeometry(...r.size), rimMat);
+    rimStrip.position.set(...r.pos);
+    root.add(rimStrip);
+  });
+
+  // Vertical side ribbons on the 4 exterior faces ONLY (never covering the hollow top)
+  [
+    { size: [0.2, h, 0.02], pos: [0, h / 2, w / 2 + 0.01] },
+    { size: [0.2, h, 0.02], pos: [0, h / 2, -w / 2 - 0.01] },
+    { size: [0.02, h, 0.2], pos: [-w / 2 - 0.01, h / 2, 0] },
+    { size: [0.02, h, 0.2], pos: [w / 2 + 0.01, h / 2, 0] },
+  ].forEach((sr) => {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(...sr.size), ribbonMat);
+    rib.position.set(...sr.pos);
+    root.add(rib);
+  });
 
   // Lid pivot at back edge so it tilts and lifts realistically
   const lidPivot = new THREE.Group();

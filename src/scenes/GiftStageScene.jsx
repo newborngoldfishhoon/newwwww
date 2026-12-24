@@ -227,9 +227,11 @@ export default function GiftStageScene({
       const zooming = phaseRef.current === 'opening' || phaseRef.current === 'revealed' || phaseRef.current === 'opened3d';
       const targetZ = zooming ? 4.65 : 5.85;
       const targetX = zooming ? 0.58 : 0.25;
+      const targetY = zooming ? 2.82 : 2.35;
       camera.position.z += (targetZ - camera.position.z) * 0.04;
       camera.position.x += (targetX - camera.position.x) * 0.04;
-      camera.lookAt(zooming ? 0.62 : 0, 1.38, 0.25);
+      camera.position.y += (targetY - camera.position.y) * 0.04;
+      camera.lookAt(zooming ? 0.62 : 0, zooming ? 1.48 : 1.38, zooming ? 0.55 : 0.25);
 
       renderer.render(scene, camera);
     };
