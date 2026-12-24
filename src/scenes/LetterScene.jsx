@@ -23,7 +23,8 @@ export const LETTER_PARAGRAPHS = [
   "I hope this Christmas brings you happiness, peace, success and everything you've been wishing for.",
   "Thank you for being there, for believing in me, for teaching me so much and for bringing out a version of me that I'm proud of.",
   'Merry Christmas once again, Ashu. You mean a lot to me. Please take care of yourself. ❤️',
-  "I'll always be there for you, no matter what. You can share anything with me, whether it's your happiness, worries or even the most random little things. I genuinely want to be there for you through your good and bad days. I may not always have the right words, but I'll always care, listen and wish the best for you. Please never feel that you're alone..ik kafi bar glt smjha h sorry i really love u take care ❤️",
+  "And Ashu, me aapke liye hamesha hu, chahe kuch bhi ho. Aap kabhi bhi mujhse kuch bhi share kr skte ho, literally anything. Me hamesha aapki baatein sunne, smjhne or support krne ke liye hu. Aapke achhe bure har time me aapke sath rehna chahti hu. Maybe me hr problem solve na kr pau but I'll always try to make things better for you. Bs kbhi ye mt sochna ki aap akele ho",
+  'ik kafi bar glt smjha h sorry i really love u take care<3',
 ];
 
 export default function LetterScene({
