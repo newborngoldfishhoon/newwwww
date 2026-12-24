@@ -541,6 +541,65 @@ class ChristmasAudioEngine {
         triggerVoice('triangle', freq, 0.8, 0.12);
     }
   }
+
+  startJingleBells() {
+    if (this.jingleTimer) return;
+    if (!this.ensureContext()) return;
+
+    // Classic Jingle Bells chorus (note freq, beat duration in steps of 240ms)
+    const E5 = 659.25;
+    const G5 = 783.99;
+    const C5 = 523.25;
+    const D5 = 587.33;
+    const F5 = 698.46;
+
+    const melody = [
+      [E5, 1], [E5, 1], [E5, 2],
+      [E5, 1], [E5, 1], [E5, 2],
+      [E5, 1], [G5, 1], [C5, 1.5], [D5, 0.5], [E5, 4],
+      [F5, 1], [F5, 1], [F5, 1.5], [F5, 0.5],
+      [F5, 1], [E5, 1], [E5, 1], [E5, 0.5], [E5, 0.5],
+      [E5, 1], [D5, 1], [D5, 1], [E5, 1], [D5, 2], [G5, 2],
+      [E5, 1], [E5, 1], [E5, 2],
+      [E5, 1], [E5, 1], [E5, 2],
+      [E5, 1], [G5, 1], [C5, 1.5], [D5, 0.5], [E5, 4],
+      [F5, 1], [F5, 1], [F5, 1.5], [F5, 0.5],
+      [F5, 1], [E5, 1], [E5, 1], [E5, 0.5], [E5, 0.5],
+      [G5, 1], [G5, 1], [F5, 1], [D5, 1], [C5, 4],
+    ];
+
+    let stepIdx = 0;
+    const beatMs = 260;
+
+    const playNext = () => {
+      if (!this.jingleActive) return;
+      const [freq, beats] = melody[stepIdx % melody.length];
+      stepIdx += 1;
+
+      if (this.canPlay()) {
+        // Warm music-box / celesta bell note + octave shimmer
+        this.playTone(freq, Math.max(0.32, beats * 0.24), 0.085, 'triangle', 0);
+        this.playTone(freq * 2, Math.max(0.25, beats * 0.18), 0.028, 'sine', 0);
+        // Subtle rhythmic sleigh-bell jingle on downbeats
+        if (stepIdx % 2 === 1) {
+          this.playTone(3136 + (stepIdx % 3) * 140, 0.14, 0.012, 'sine', 0.01);
+        }
+      }
+
+      this.jingleTimer = window.setTimeout(playNext, beats * beatMs);
+    };
+
+    this.jingleActive = true;
+    playNext();
+  }
+
+  stopJingleBells() {
+    this.jingleActive = false;
+    if (this.jingleTimer) {
+      window.clearTimeout(this.jingleTimer);
+      this.jingleTimer = null;
+    }
+  }
 }
 
 export const audioEngine = new ChristmasAudioEngine();

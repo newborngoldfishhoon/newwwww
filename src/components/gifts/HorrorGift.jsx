@@ -4,6 +4,14 @@ import { audioEngine } from '../../utils/audioEngine';
 import { getVelvetTexture, getWoodTexture } from '../../utils/proceduralTextures';
 import PenguinReward3D from './mystery/PenguinReward3D';
 
+const CHITS = [
+  'Chit 1/5: You have entered Blackwood House. Find all 5 chits to reach your gift. Start behind what hangs crooked on the Foyer wall…',
+  'Chit 2/5: Time carved in stone: 11:45. Look beneath the crimson rug for silver, then wake the music box.',
+  'Chit 3/5: Beware illusions in the Library. Match the 4 glowing book symbols to reveal the secret passage.',
+  'Chit 4/5: Set the Gallery Clock to 11:45, then clear the frosted mirror to see what awaits behind you.',
+  'Chit 5/5: All 5 chits found! Dial 1-2-2-5 on the Attic Door—and run when the Wraith awakens!',
+];
+
 function makeClockCanvasTex(hour, min) {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -25,7 +33,6 @@ function makeClockCanvasTex(hour, min) {
     ctx.fill();
   }
 
-  // Hour hand
   const ha = ((hour % 12) + min / 60) * (Math.PI / 6);
   ctx.strokeStyle = '#1e140b';
   ctx.lineWidth = 8;
@@ -35,7 +42,6 @@ function makeClockCanvasTex(hour, min) {
   ctx.lineTo(128 + Math.sin(ha) * 62, 128 - Math.cos(ha) * 62);
   ctx.stroke();
 
-  // Minute hand
   const ma = min * (Math.PI / 30);
   ctx.strokeStyle = '#8f1826';
   ctx.lineWidth = 5;
@@ -49,15 +55,15 @@ function makeClockCanvasTex(hour, min) {
   return tex;
 }
 
-function makeWallSymbolTex(text) {
+function makeWallSymbolTex(text, bg = '#1b1412', fg = '#ffda85') {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 128;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#1b1412';
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 128);
-  ctx.fillStyle = '#ffda85';
-  ctx.font = 'bold 54px Georgia, serif';
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 50px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 128, 64);
@@ -89,9 +95,14 @@ function makeSymbolIconTex(symbol, bg) {
 export default function HorrorGift({ state, onChange }) {
   const mountRef = useRef(null);
   const [stage, setStage] = useState(state?.stage || 'explore'); // explore | chase | reward
+  const [chitsFound, setChitsFound] = useState(state?.chitsFound ?? 1);
+  const [showOpeningNote, setShowOpeningNote] = useState(!state?.noteDismissed);
+  const [activeChitBanner, setActiveChitBanner] = useState(null);
   const [ghostFlash, setGhostFlash] = useState(false);
+  const [illusionMsg, setIllusionMsg] = useState(null);
   const [crimsonAlert, setCrimsonAlert] = useState(false);
   const [hiding, setHiding] = useState(false);
+  const [nearInteractable, setNearInteractable] = useState(null);
 
   const playerRef = useRef({ x: 0, z: 2.0, yaw: 0 });
   const moveRef = useRef({ forward: 0, turn: 0 });
@@ -99,19 +110,22 @@ export default function HorrorGift({ state, onChange }) {
   hidingRef.current = hiding;
   const stageRef = useRef(stage);
   stageRef.current = stage;
+  const nearRef = useRef(null);
 
   const progressRef = useRef({
+    noteDismissed: Boolean(state?.noteDismissed),
+    chitsFound: state?.chitsFound ?? 1,
     paintingSlid: Boolean(state?.paintingSlid),
     rugPulled: Boolean(state?.rugPulled),
     hasKey: Boolean(state?.hasKey),
     musicBoxOpen: Boolean(state?.musicBoxOpen),
-    bookOrder: state?.bookOrder || [2, 0, 3, 1], // target: [0, 1, 2, 3]
+    illusionBroken: Boolean(state?.illusionBroken),
+    bookOrder: state?.bookOrder || [2, 0, 3, 1],
     pickedBook: null,
     booksSolved: Boolean(state?.booksSolved),
-    clockStep: state?.clockStep || 0, // 0->1->2->3 (3 = 11:45)
-    mirrorWipes: state?.mirrorWipes || 0, // 0->3 (3 = cleared revealing 1225)
-    padDigits: state?.padDigits || [0, 0, 0, 0], // target [1, 2, 2, 5]
-    chaseZ: -28,
+    clockStep: state?.clockStep || 0,
+    mirrorWipes: state?.mirrorWipes || 0,
+    padDigits: state?.padDigits || [0, 0, 0, 0],
     wraithGap: 14,
   });
 
@@ -122,10 +136,13 @@ export default function HorrorGift({ state, onChange }) {
     const p = progressRef.current;
     onChangeRef.current?.({
       stage: stageRef.current,
+      noteDismissed: p.noteDismissed,
+      chitsFound: p.chitsFound,
       paintingSlid: p.paintingSlid,
       rugPulled: p.rugPulled,
       hasKey: p.hasKey,
       musicBoxOpen: p.musicBoxOpen,
+      illusionBroken: p.illusionBroken,
       bookOrder: p.bookOrder,
       booksSolved: p.booksSolved,
       clockStep: p.clockStep,
@@ -133,6 +150,20 @@ export default function HorrorGift({ state, onChange }) {
       padDigits: p.padDigits,
     });
   };
+
+  const unlockChit = (chitNum) => {
+    const pr = progressRef.current;
+    if (chitNum > pr.chitsFound) {
+      pr.chitsFound = chitNum;
+      setChitsFound(chitNum);
+      audioEngine.playHorrorCue('clue');
+      setActiveChitBanner(CHITS[chitNum - 1]);
+      window.setTimeout(() => setActiveChitBanner(null), 4800);
+      saveProgress();
+    }
+  };
+
+  const interactCallbackRef = useRef(null);
 
   useEffect(() => {
     if (stage === 'reward') return undefined;
@@ -157,9 +188,14 @@ export default function HorrorGift({ state, onChange }) {
     const runnerMat = new THREE.MeshStandardMaterial({ map: getVelvetTexture('#661722'), roughness: 0.85 });
     const wallMat = new THREE.MeshStandardMaterial({ color: '#2b3342', roughness: 0.82 });
     const woodTrim = new THREE.MeshStandardMaterial({ map: getWoodTexture('walnut'), color: '#452a1b', roughness: 0.6 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: '#eec568', emissive: '#593d08', emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.25 });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: '#eec568',
+      emissive: '#6e4e10',
+      emissiveIntensity: 0.45,
+      metalness: 0.85,
+      roughness: 0.25,
+    });
 
-    // 4-Zone 3D Mansion Hall (z from +4 to -58)
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 66), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, 0, -28);
@@ -199,58 +235,72 @@ export default function HorrorGift({ state, onChange }) {
     }
 
     const clickables = [];
-    const register = (mesh, id, payload) => {
+    const interactSpots = [];
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+
+    const register = (mesh, id, payload, worldPos, hitboxSize = [1.2, 1.2, 1.2], attachHitbox = false) => {
       mesh.userData.interactId = id;
       mesh.userData.payload = payload;
       mesh.traverse((c) => {
         c.userData.interactId = id;
         c.userData.payload = payload;
       });
-      clickables.push(mesh);
+      // Generous invisible hitbox so mobile & mouse clicks never miss!
+      const hitbox = new THREE.Mesh(new THREE.BoxGeometry(...hitboxSize), hitMat);
+      hitbox.userData.interactId = id;
+      hitbox.userData.payload = payload;
+      if (attachHitbox) {
+        mesh.add(hitbox);
+      } else {
+        hitbox.position.copy(worldPos);
+        scene.add(hitbox);
+      }
+      clickables.push(mesh, hitbox);
+      interactSpots.push({ id, payload, pos: worldPos });
     };
 
-    // --- ROOM 1: FOYER (z = +2 to -7.5) ---
+    // --- ROOM 1: FOYER ---
     const painting = new THREE.Group();
     painting.position.set(-3.48, 1.95, -1.8);
     painting.rotation.x = 0.14;
     painting.add(
-      new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.35, 1.05), goldMat),
-      new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.12, 0.84), new THREE.MeshStandardMaterial({ color: '#422621' }))
+      new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.45, 1.15), goldMat),
+      new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.2, 0.9), new THREE.MeshStandardMaterial({ color: '#4c2621' }))
     );
-    register(painting, 'painting');
+    register(painting, 'painting', null, new THREE.Vector3(-3.3, 1.9, -1.8), [0.8, 1.8, 1.6]);
     scene.add(painting);
 
-    const clueTime = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.42), new THREE.MeshBasicMaterial({ map: makeWallSymbolTex('11:45') }));
+    const clueTime = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), new THREE.MeshBasicMaterial({ map: makeWallSymbolTex('11:45') }));
     clueTime.rotation.y = Math.PI / 2;
     clueTime.position.set(-3.55, 1.95, -1.8);
     scene.add(clueTime);
 
-    const rug = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.04, 2.3), new THREE.MeshStandardMaterial({ color: '#9c1c2e', roughness: 0.85 }));
+    const rug = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 2.5), new THREE.MeshStandardMaterial({ color: '#a81d31', roughness: 0.85 }));
     rug.position.set(1.0, 0.03, -2.8);
-    register(rug, 'rug');
+    register(rug, 'rug', null, new THREE.Vector3(1.0, 0.25, -2.8), [2.2, 0.9, 2.6]);
     scene.add(rug);
 
     const keyMesh = new THREE.Mesh(
-      new THREE.TorusGeometry(0.18, 0.04, 10, 20),
-      new THREE.MeshStandardMaterial({ color: '#f1f5f9', emissive: '#94a3b8', emissiveIntensity: 1.0, metalness: 0.9 })
+      new THREE.TorusGeometry(0.22, 0.05, 10, 20),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#a5f3fc', emissiveIntensity: 1.2, metalness: 0.9 })
     );
     keyMesh.rotation.x = Math.PI / 2;
-    keyMesh.position.set(1.15, 0.08, -2.8);
-    register(keyMesh, 'key');
+    keyMesh.position.set(1.15, 0.14, -2.8);
+    register(keyMesh, 'key', null, new THREE.Vector3(1.15, 0.35, -2.8), [1.3, 1.1, 1.3]);
     scene.add(keyMesh);
 
     const table = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.95), woodTrim);
     table.position.set(2.3, 0.425, -4.6);
     const musicBox = new THREE.Group();
     musicBox.position.set(2.3, 0.95, -4.6);
-    const mbBase = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.24, 0.4), goldMat);
+    const mbBase = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.26, 0.44), goldMat);
     const mbLidPivot = new THREE.Group();
-    mbLidPivot.position.set(0, 0.12, -0.2);
-    const mbLid = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.42), goldMat);
-    mbLid.position.set(0, 0.03, 0.2);
+    mbLidPivot.position.set(0, 0.13, -0.22);
+    const mbLid = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.46), goldMat);
+    mbLid.position.set(0, 0.03, 0.22);
     mbLidPivot.add(mbLid);
     musicBox.add(mbBase, mbLidPivot);
-    register(musicBox, 'musicBox');
+    register(musicBox, 'musicBox', null, new THREE.Vector3(2.3, 1.0, -4.6), [1.3, 1.3, 1.3]);
     scene.add(table, musicBox);
 
     const libDoorPivot = new THREE.Group();
@@ -260,7 +310,15 @@ export default function HorrorGift({ state, onChange }) {
     libDoorPivot.add(libDoor);
     scene.add(libDoorPivot);
 
-    // --- ROOM 2: LIBRARY — PURE 3D ANIMATED BOOKS ON SHELF (NO TEXT MODAL!) ---
+    // --- ROOM 2: LIBRARY + ILLUSION DECOY CHIT ---
+    const illusionMirrorPortal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 1.9, 16),
+      new THREE.MeshBasicMaterial({ color: '#60a5fa', transparent: true, opacity: 0.42 })
+    );
+    illusionMirrorPortal.position.set(2.4, 1.2, -11.5);
+    register(illusionMirrorPortal, 'illusionPortal', null, new THREE.Vector3(2.4, 1.2, -11.5), [1.4, 2.2, 1.4]);
+    scene.add(illusionMirrorPortal);
+
     const shelfUnit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.8, 3.6), woodTrim);
     shelfUnit.position.set(-3.15, 1.4, -12.2);
     scene.add(shelfUnit);
@@ -271,10 +329,9 @@ export default function HorrorGift({ state, onChange }) {
       { sym: '★', col: '#a855f7' },
       { sym: '🔔', col: '#eab308' },
     ];
-    // Carved golden symbol plaques above the bookshelf showing target order ❄ ♥ ★ 🔔
     bookMeta.forEach((bm, idx) => {
       const plaque = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.4, 0.48),
+        new THREE.PlaneGeometry(0.42, 0.5),
         new THREE.MeshBasicMaterial({ map: makeSymbolIconTex(bm.sym, '#1b1412') })
       );
       plaque.rotation.y = Math.PI / 2;
@@ -286,11 +343,11 @@ export default function HorrorGift({ state, onChange }) {
       const mat = new THREE.MeshStandardMaterial({
         map: makeSymbolIconTex(bm.sym, bm.col),
         emissive: bm.col,
-        emissiveIntensity: 0.25,
+        emissiveIntensity: 0.35,
       });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 0.34), mat);
-      mesh.position.set(-2.72, 1.55, -13.2);
-      register(mesh, 'book', id);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.68, 0.4), mat);
+      mesh.position.set(-2.72, 1.55, -13.2 + id * 0.65);
+      register(mesh, 'book', id, new THREE.Vector3(-2.7, 1.55, -13.2 + id * 0.65), [0.55, 0.85, 0.48], true);
       scene.add(mesh);
       return mesh;
     });
@@ -306,20 +363,19 @@ export default function HorrorGift({ state, onChange }) {
     );
     scene.add(secretDoorPivot);
 
-    // --- ROOM 3: CLOCKWORK GALLERY — 3D CLOCK, WIPEABLE 3D MIRROR, 3D PADLOCK TUMBLERS ---
+    // --- ROOM 3: CLOCKWORK GALLERY ---
     const gfClock = new THREE.Group();
     gfClock.position.set(-2.6, 0, -21.5);
     const clockBody = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.8, 0.7), woodTrim);
     clockBody.position.y = 1.4;
     const clockFaceMat = new THREE.MeshBasicMaterial({ map: makeClockCanvasTex(6, 0) });
-    const clockFaceMesh = new THREE.Mesh(new THREE.CircleGeometry(0.36, 28), clockFaceMat);
+    const clockFaceMesh = new THREE.Mesh(new THREE.CircleGeometry(0.38, 28), clockFaceMat);
     clockFaceMesh.rotation.y = Math.PI / 2;
     clockFaceMesh.position.set(0.49, 2.15, 0);
     gfClock.add(clockBody, clockFaceMesh);
-    register(gfClock, 'clock');
+    register(gfClock, 'clock', null, new THREE.Vector3(-2.4, 1.8, -21.5), [1.3, 2.6, 1.3]);
     scene.add(gfClock);
 
-    // 3D Mirror on Right Wall (click/wipe directly in 3D to clear frost & reveal 1225!)
     const mirrorGroup = new THREE.Group();
     mirrorGroup.position.set(3.45, 1.75, -23.5);
     const mFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.85, 1.35), goldMat);
@@ -328,10 +384,9 @@ export default function HorrorGift({ state, onChange }) {
     mGlass.rotation.y = -Math.PI / 2;
     mGlass.position.x = -0.06;
     mirrorGroup.add(mFrame, mGlass);
-    register(mirrorGroup, 'mirror');
+    register(mirrorGroup, 'mirror', null, new THREE.Vector3(3.3, 1.75, -23.5), [0.8, 2.0, 1.6]);
     scene.add(mirrorGroup);
 
-    // Attic Door at z = -27.5 with 4 physical clickable 3D tumbler dials (`1 2 2 5`)
     const atticDoorPivot = new THREE.Group();
     atticDoorPivot.position.set(-1.15, 0, -27.5);
     const atticDoor = new THREE.Mesh(
@@ -344,49 +399,87 @@ export default function HorrorGift({ state, onChange }) {
 
     const tumblerMats = [0, 1, 2, 3].map((idx) => {
       const m = new THREE.MeshBasicMaterial({ map: makeWallSymbolTex('0') });
-      const dial = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.1), m);
-      dial.position.set(-0.6 + idx * 0.4, 1.45, -27.32);
-      register(dial, 'tumbler', idx);
+      const dial = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.14), m);
+      dial.position.set(-0.66 + idx * 0.44, 1.48, -27.32);
+      register(dial, 'tumbler', idx, new THREE.Vector3(-0.66 + idx * 0.44, 1.48, -27.32), [0.42, 0.7, 0.6]);
       scene.add(dial);
       return { dial, mat: m };
     });
 
-    // --- 3D CLOAKED GHOST / WRAITH + CHASE OBSTACLES + WARDROBE + SANCTUARY DOOR ---
+    // --- TERRIFYING 3D VICTORIAN BANSHEE / WRAITH (non-graphic, cinematic horror) ---
     const wraith = new THREE.Group();
     wraith.position.set(0, 0, -24);
-    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 14), new THREE.MeshStandardMaterial({ color: '#06080d', roughness: 0.9 }));
-    cloak.position.y = 1.1;
-    const headSil = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), new THREE.MeshStandardMaterial({ color: '#06080d' }));
-    headSil.position.y = 2.28;
-    const eyeMat = new THREE.MeshBasicMaterial({ color: '#ff3b4e' });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat);
-    eyeL.position.set(-0.08, 2.3, 0.21);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = 0.08;
-    wraith.add(cloak, headSil, eyeL, eyeR);
+    const shroudMat = new THREE.MeshStandardMaterial({ color: '#05070a', roughness: 0.95 });
+    const paleFaceMat = new THREE.MeshStandardMaterial({ color: '#9ca6b0', roughness: 0.72 });
+    const hollowMat = new THREE.MeshBasicMaterial({ color: '#030406' });
+    const pinpointEyeMat = new THREE.MeshBasicMaterial({ color: '#ff2b3d' });
+
+    // Tattered ragged cloak + floating smoke wisps
+    const cloakCore = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.35, 9, 1, true), shroudMat);
+    cloakCore.position.y = 1.25;
+    wraith.add(cloakCore);
+    for (let w = 0; w < 5; w++) {
+      const a = (w / 5) * Math.PI * 2;
+      const tatter = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.4, 5), shroudMat);
+      tatter.position.set(Math.cos(a) * 0.34, 0.78 + (w % 2) * 0.15, Math.sin(a) * 0.34);
+      tatter.rotation.z = Math.cos(a) * 0.25;
+      tatter.rotation.x = Math.sin(a) * 0.25;
+      wraith.add(tatter);
+    }
+
+    // Deep hood + gaunt pale face + hollow sockets + pinpoint crimson eyes
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.75, 9), shroudMat);
+    hood.position.set(0, 2.52, -0.04);
+    const gauntFace = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), paleFaceMat);
+    gauntFace.scale.set(0.84, 1.24, 0.76);
+    gauntFace.position.set(0, 2.38, 0.08);
+
+    const socketL = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 10), hollowMat);
+    socketL.scale.set(1.1, 0.85, 0.5);
+    socketL.position.set(-0.072, 2.43, 0.21);
+    const socketR = socketL.clone();
+    socketR.position.x = 0.072;
+
+    const pupilL = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), pinpointEyeMat);
+    pupilL.position.set(-0.072, 2.43, 0.235);
+    const pupilR = pupilL.clone();
+    pupilR.position.x = 0.072;
+
+    const jawVoid = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), hollowMat);
+    jawVoid.scale.set(0.75, 1.55, 0.5);
+    jawVoid.position.set(0, 2.24, 0.205);
+
+    // Outstretched long gaunt arms & jagged claws reaching forward
+    [-1, 1].forEach((side) => {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.028, 1.05, 8), shroudMat);
+      arm.rotation.x = Math.PI / 2 - 0.22;
+      arm.rotation.z = side * -0.18;
+      arm.position.set(side * 0.36, 1.98, 0.48);
+      wraith.add(arm);
+      for (let f = -1; f <= 1; f++) {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.16, 5), paleFaceMat);
+        claw.rotation.x = Math.PI / 2;
+        claw.position.set(side * 0.42 + f * 0.035, 1.88, 1.02);
+        wraith.add(claw);
+      }
+    });
+
+    const wraithAura = new THREE.PointLight('#9bb8ff', 2.2, 6);
+    wraithAura.position.set(0, 2.3, 0.7);
+    wraith.add(hood, gauntFace, socketL, socketR, pupilL, pupilR, jawVoid, wraithAura);
     wraith.visible = false;
     scene.add(wraith);
 
-    // 3D Fallen Timber obstacles in Chase zone (-33 to -54)
-    const chaseTimbers = [-34, -40, -46, -51].map((tz, i) => {
-      const t = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 0.55), woodTrim);
-      t.position.set(((i % 3) - 1) * 1.9, 0.28, tz);
-      scene.add(t);
-      return t;
-    });
-
-    // Sanctuary Door at z = -56 (Click/Slide bolt to win!)
     const sanctDoor = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.3, 0.24), goldMat);
     sanctDoor.position.set(0, 1.65, -56);
-    register(sanctDoor, 'sanctuaryDoor');
     scene.add(sanctDoor);
 
-    // Lighting
-    const flashlight = new THREE.SpotLight('#fff3dc', 42, 24, 0.58, 0.65, 1.1);
+    // Lights
+    const flashlight = new THREE.SpotLight('#fff3dc', 44, 24, 0.6, 0.65, 1.08);
     const flashTarget = new THREE.Object3D();
     scene.add(flashlight, flashTarget);
     flashlight.target = flashTarget;
-    scene.add(new THREE.HemisphereLight('#6f8fc9', '#2d1e15', 0.92));
+    scene.add(new THREE.HemisphereLight('#7394cf', '#302016', 0.95));
 
     const sconces = [-2, -12, -22, -32, -42, -52].map((sz) => {
       const l = new THREE.PointLight('#ff9c47', 4.8, 12);
@@ -408,11 +501,15 @@ export default function HorrorGift({ state, onChange }) {
       [11, 45],
     ];
 
-    const triggerScare = () => {
+    const triggerScare = (illusionText = null) => {
       audioEngine.ensureContext();
       audioEngine.playHorrorCue('jumpscare');
       setGhostFlash(true);
-      window.setTimeout(() => setGhostFlash(false), 1200);
+      if (illusionText) setIllusionMsg(illusionText);
+      window.setTimeout(() => {
+        setGhostFlash(false);
+        setIllusionMsg(null);
+      }, 1700);
     };
 
     const handleInteract = (id, payload) => {
@@ -421,8 +518,8 @@ export default function HorrorGift({ state, onChange }) {
 
       if (id === 'painting' && !pr.paintingSlid) {
         pr.paintingSlid = true;
-        triggerScare();
-        saveProgress();
+        triggerScare('A phantom flashes past the window!');
+        unlockChit(2);
       } else if (id === 'rug' && !pr.rugPulled) {
         audioEngine.playHorrorCue('creak');
         pr.rugPulled = true;
@@ -435,22 +532,28 @@ export default function HorrorGift({ state, onChange }) {
         audioEngine.playHorrorCue('musicbox');
         pr.musicBoxOpen = true;
         saveProgress();
+      } else if (id === 'illusionPortal' && !pr.illusionBroken) {
+        pr.illusionBroken = true;
+        playerRef.current.yaw += 0.55; // Disorienting illusion spin!
+        triggerScare('An illusion! That glowing light was a ghost trap—check the 4 books!');
+        saveProgress();
       } else if (id === 'book' && pr.musicBoxOpen && !pr.booksSolved) {
         const slotIdx = pr.bookOrder.indexOf(payload);
         if (pr.pickedBook === null) {
           pr.pickedBook = slotIdx;
-          if (slotIdx === 2) triggerScare();
+          if (slotIdx === 2) triggerScare('Ghostly laughter echoes between the shelves!');
         } else {
           const next = [...pr.bookOrder];
           const tmp = next[pr.pickedBook];
           next[pr.pickedBook] = next[slotIdx];
-          next[slotIdx] = tmp;
+          next[idxOrZero(slotIdx)] = tmp;
           pr.bookOrder = next;
           pr.pickedBook = null;
           audioEngine.playWoodMove(false);
           if (next.every((v, i) => v === i)) {
             pr.booksSolved = true;
             audioEngine.playHorrorCue('unlock');
+            unlockChit(3);
           }
           saveProgress();
         }
@@ -460,7 +563,10 @@ export default function HorrorGift({ state, onChange }) {
         clockFaceMat.map = makeClockCanvasTex(hh, mm);
         clockFaceMat.needsUpdate = true;
         audioEngine.playCubeTurn();
-        if (pr.clockStep === 3) audioEngine.playChime(12);
+        if (pr.clockStep === 3) {
+          audioEngine.playChime(12);
+          unlockChit(4);
+        }
         saveProgress();
       } else if (id === 'mirror' && pr.booksSolved && pr.mirrorWipes < 3) {
         pr.mirrorWipes += 1;
@@ -469,7 +575,8 @@ export default function HorrorGift({ state, onChange }) {
         if (pr.mirrorWipes === 2) mirrorTextMat.map = makeWallSymbolTex('1 2 2 ❄');
         if (pr.mirrorWipes >= 3) {
           mirrorTextMat.map = makeWallSymbolTex('👁 1 2 2 5');
-          triggerScare();
+          triggerScare('The mirror shows a shadow standing right behind you!');
+          unlockChit(5);
         }
         mirrorTextMat.needsUpdate = true;
         saveProgress();
@@ -488,12 +595,16 @@ export default function HorrorGift({ state, onChange }) {
           setStage('chase');
           saveProgress();
         }
-      } else if (id === 'sanctuaryDoor' && stageRef.current === 'chase') {
-        audioEngine.playHorrorCue('unlock');
-        audioEngine.playHorrorCue('warmth');
-        stageRef.current = 'reward';
-        setStage('reward');
-        saveProgress();
+      }
+    };
+
+    function idxOrZero(v) {
+      return typeof v === 'number' ? v : 0;
+    }
+
+    interactCallbackRef.current = () => {
+      if (nearRef.current) {
+        handleInteract(nearRef.current.id, nearRef.current.payload);
       }
     };
 
@@ -512,7 +623,7 @@ export default function HorrorGift({ state, onChange }) {
     const onUp = (e) => {
       if (!dragging) return;
       dragging = false;
-      if (dragDist < 9) {
+      if (dragDist < 12) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -533,6 +644,7 @@ export default function HorrorGift({ state, onChange }) {
       if (e.key === 's' || e.key === 'ArrowDown') moveRef.current.forward = -1;
       if (e.key === 'a' || e.key === 'ArrowLeft') moveRef.current.turn = 1;
       if (e.key === 'd' || e.key === 'ArrowRight') moveRef.current.turn = -1;
+      if (e.key === 'e' || e.key === 'Enter') interactCallbackRef.current?.();
     };
     const onKeyUp = (e) => {
       if (['w', 's', 'ArrowUp', 'ArrowDown'].includes(e.key)) moveRef.current.forward = 0;
@@ -541,7 +653,7 @@ export default function HorrorGift({ state, onChange }) {
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
-    // Sync initial visual state for restored sessions
+    // Sync initial visual state
     const initP = progressRef.current;
     clockFaceMat.map = makeClockCanvasTex(...clockStates[initP.clockStep]);
     initP.padDigits.forEach((d, idx) => {
@@ -553,7 +665,7 @@ export default function HorrorGift({ state, onChange }) {
     let lastStep = 0;
     let nextStorm = 4.5;
     let stormBurst = 0;
-    let huntTimer = 5.0;
+    let huntTimer = 4.5;
     let huntLeft = 0;
     let beatTimer = 0;
 
@@ -564,26 +676,25 @@ export default function HorrorGift({ state, onChange }) {
       const pr = progressRef.current;
       const p = playerRef.current;
 
-      // 3D Prop Animations
       painting.position.z = THREE.MathUtils.lerp(painting.position.z, pr.paintingSlid ? -0.6 : -1.8, 0.08);
       rug.scale.z = THREE.MathUtils.lerp(rug.scale.z, pr.rugPulled ? 0.5 : 1, 0.08);
       keyMesh.visible = pr.rugPulled && !pr.hasKey;
       keyMesh.rotation.z = elapsed * 2;
       mbLidPivot.rotation.x = THREE.MathUtils.lerp(mbLidPivot.rotation.x, pr.musicBoxOpen ? -1.4 : 0, 0.08);
+      illusionMirrorPortal.visible = pr.musicBoxOpen && !pr.illusionBroken && !pr.booksSolved;
+      illusionMirrorPortal.rotation.y = elapsed * 1.4;
       libDoorPivot.rotation.y = THREE.MathUtils.lerp(libDoorPivot.rotation.y, pr.musicBoxOpen ? -1.4 : 0, 0.06);
       secretDoorPivot.rotation.y = THREE.MathUtils.lerp(secretDoorPivot.rotation.y, pr.booksSolved ? -1.4 : 0, 0.06);
       atticDoorPivot.rotation.y = THREE.MathUtils.lerp(atticDoorPivot.rotation.y, stageRef.current === 'chase' ? -1.5 : 0, 0.08);
 
-      // Animate 3D Books sliding smoothly into their current order slots
       pr.bookOrder.forEach((bookId, slotIdx) => {
         const bm = bookMeshes[bookId];
         const targetZ = -13.2 + slotIdx * 0.65;
-        const targetX = pr.pickedBook === slotIdx ? -2.42 : -2.72;
+        const targetX = pr.pickedBook === slotIdx ? -2.38 : -2.72;
         bm.position.z += (targetZ - bm.position.z) * 0.14;
         bm.position.x += (targetX - bm.position.x) * 0.14;
       });
 
-      // Player Movement
       p.yaw += moveRef.current.turn * dt * 2.1;
       if (moveRef.current.forward !== 0 && !hidingRef.current) {
         const spd = (stageRef.current === 'chase' ? 6.2 : 3.9) * dt * moveRef.current.forward;
@@ -598,7 +709,32 @@ export default function HorrorGift({ state, onChange }) {
         }
       }
 
-      // 3D Chase Mechanics (purely visual in-scene!)
+      // Check closest interactive object in front of player for easy one-tap `✋` button
+      let bestSpot = null;
+      let bestDist = 4.5;
+      if (stageRef.current === 'explore') {
+        interactSpots.forEach((sp) => {
+          if (sp.id === 'painting' && pr.paintingSlid) return;
+          if (sp.id === 'rug' && pr.rugPulled) return;
+          if (sp.id === 'key' && (!pr.rugPulled || pr.hasKey)) return;
+          if (sp.id === 'musicBox' && (!pr.hasKey || pr.musicBoxOpen)) return;
+          if (sp.id === 'illusionPortal' && (!pr.musicBoxOpen || pr.illusionBroken || pr.booksSolved)) return;
+          if (sp.id === 'book' && (!pr.musicBoxOpen || pr.booksSolved)) return;
+          if (sp.id === 'clock' && (!pr.booksSolved || pr.clockStep >= 3)) return;
+          if (sp.id === 'mirror' && (!pr.booksSolved || pr.mirrorWipes >= 3)) return;
+          if (sp.id === 'tumbler' && (pr.clockStep < 3 || pr.mirrorWipes < 3)) return;
+          const d = Math.hypot(sp.pos.x - p.x, sp.pos.z - p.z);
+          if (d < bestDist) {
+            bestDist = d;
+            bestSpot = sp;
+          }
+        });
+      }
+      if ((nearRef.current?.id || null) !== (bestSpot?.id || null) || (nearRef.current?.payload ?? null) !== (bestSpot?.payload ?? null)) {
+        nearRef.current = bestSpot;
+        setNearInteractable(bestSpot);
+      }
+
       if (stageRef.current === 'chase') {
         wraith.visible = true;
         wraith.position.set(Math.sin(elapsed * 2) * 0.8, 0, p.z + pr.wraithGap);
@@ -607,7 +743,6 @@ export default function HorrorGift({ state, onChange }) {
           beatTimer = 0;
           audioEngine.playHorrorCue('heartbeat');
         }
-
         if (huntLeft <= 0) {
           huntTimer -= dt;
           if (huntTimer <= 0 && p.z > -52) {
@@ -618,17 +753,10 @@ export default function HorrorGift({ state, onChange }) {
           }
         } else {
           huntLeft -= dt;
-          if (!hidingRef.current) {
-            pr.wraithGap = Math.max(0, pr.wraithGap - dt * 4.2);
-          }
+          if (!hidingRef.current) pr.wraithGap = Math.max(0, pr.wraithGap - dt * 4.2);
           if (huntLeft <= 0) setCrimsonAlert(false);
         }
-
-        if (!hidingRef.current && huntLeft <= 0) {
-          pr.wraithGap = Math.max(0, pr.wraithGap - dt * 0.75);
-        }
-
-        // Auto-open reward as soon as player reaches Sanctuary Door!
+        if (!hidingRef.current && huntLeft <= 0) pr.wraithGap = Math.max(0, pr.wraithGap - dt * 0.75);
         if (p.z <= -53.8) {
           audioEngine.playHorrorCue('unlock');
           audioEngine.playHorrorCue('warmth');
@@ -636,9 +764,8 @@ export default function HorrorGift({ state, onChange }) {
           setStage('reward');
           saveProgress();
         }
-
         if (pr.wraithGap <= 1.2) {
-          triggerScare();
+          triggerScare('The Wraith caught up! Run again!');
           pr.wraithGap = 14;
           p.z = -29;
         }
@@ -652,7 +779,7 @@ export default function HorrorGift({ state, onChange }) {
 
       flashlight.position.set(p.x, duckY - 0.04, p.z);
       flashTarget.position.set(p.x - Math.sin(p.yaw) * 6, duckY - 0.15, p.z - Math.cos(p.yaw) * 6);
-      flashlight.intensity = 42 + Math.sin(elapsed * 13) * 1.5;
+      flashlight.intensity = 44 + Math.sin(elapsed * 13) * 1.5;
 
       if (elapsed > nextStorm) {
         stormBurst = 1.0;
@@ -704,19 +831,23 @@ export default function HorrorGift({ state, onChange }) {
         onReplay={() => {
           playerRef.current = { x: 0, z: 2.0, yaw: 0 };
           progressRef.current = {
+            noteDismissed: false,
+            chitsFound: 1,
             paintingSlid: false,
             rugPulled: false,
             hasKey: false,
             musicBoxOpen: false,
+            illusionBroken: false,
             bookOrder: [2, 0, 3, 1],
             pickedBook: null,
             booksSolved: false,
             clockStep: 0,
             mirrorWipes: 0,
             padDigits: [0, 0, 0, 0],
-            chaseZ: -28,
             wraithGap: 14,
           };
+          setChitsFound(1);
+          setShowOpeningNote(true);
           stageRef.current = 'explore';
           setStage('explore');
           saveProgress();
@@ -735,18 +866,100 @@ export default function HorrorGift({ state, onChange }) {
           borderRadius: '18px',
           boxShadow: crimsonAlert ? 'inset 0 0 60px rgba(239, 68, 68, 0.7)' : undefined,
         }}
-        aria-label="3D Haunted Mansion Exploration"
+        aria-label="Haunted House 3D Adventure"
       />
 
-      {ghostFlash && (
-        <div className="ghost-scare-overlay" style={{ pointerEvents: 'none' }}>
-          <div className="ghost-silhouette">
-            <span className="ghost-eyes"><i /><i /></span>
-          </div>
+      {/* Top-Left Compact Chit Counter (`📜 1/5` — click to view current chit) */}
+      <button
+        type="button"
+        className="chip-btn active"
+        style={{ position: 'absolute', top: '14px', left: '14px', zIndex: 26 }}
+        onClick={() => setActiveChitBanner((cur) => (cur ? null : CHITS[chitsFound - 1]))}
+      >
+        📜 {chitsFound}/5
+      </button>
+
+      {/* Brief Floating Chit Note Banner (when entering or finding a new chit) */}
+      {(showOpeningNote || activeChitBanner) && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '56px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'min(420px, 88%)',
+            padding: '12px 16px',
+            borderRadius: '12px',
+            background: 'rgba(246, 234, 206, 0.96)',
+            color: '#2d1c10',
+            border: '1px solid #b88b3a',
+            boxShadow: '0 14px 35px rgba(0,0,0,0.65)',
+            fontFamily: 'var(--font-serif)',
+            fontSize: '15px',
+            textAlign: 'center',
+            zIndex: 28,
+            cursor: 'pointer',
+          }}
+          onClick={() => {
+            progressRef.current.noteDismissed = true;
+            setShowOpeningNote(false);
+            setActiveChitBanner(null);
+            saveProgress();
+          }}
+        >
+          {activeChitBanner || CHITS[0]}
         </div>
       )}
 
-      {/* Minimal icon-only movement & hide HUD in bottom-left corner (ZERO text modals!) */}
+      {ghostFlash && (
+        <div className="ghost-scare-overlay horror-flicker" style={{ pointerEvents: 'none' }}>
+          <svg
+            className="horror-apparition-svg"
+            viewBox="0 0 260 320"
+            aria-hidden="true"
+          >
+            <defs>
+              <radialGradient id="veilGrad" cx="50%" cy="38%" r="55%">
+                <stop offset="0%" stopColor="#262c38" stopOpacity="0.95" />
+                <stop offset="60%" stopColor="#0b0e14" stopOpacity="0.98" />
+                <stop offset="100%" stopColor="#020306" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="faceGrad" cx="50%" cy="42%" r="50%">
+                <stop offset="0%" stopColor="#cbd5e1" />
+                <stop offset="58%" stopColor="#64748b" />
+                <stop offset="100%" stopColor="#090c12" />
+              </radialGradient>
+            </defs>
+            {/* Tattered spectral cloak & jagged wisps */}
+            <path
+              d="M130 14 C75 22 44 88 38 175 L18 298 L54 265 L76 310 L108 270 L130 315 L154 268 L184 310 L206 266 L242 298 L222 175 C216 88 185 22 130 14 Z"
+              fill="url(#veilGrad)"
+            />
+            {/* Gaunt pale hollow face */}
+            <path
+              d="M130 56 C98 56 84 94 88 134 C91 164 110 192 130 194 C150 192 169 164 172 134 C176 94 162 56 130 56 Z"
+              fill="url(#faceGrad)"
+            />
+            {/* Deep hollow eye sockets */}
+            <ellipse cx="108" cy="116" rx="16" ry="12" fill="#030407" transform="rotate(-8 108 116)" />
+            <ellipse cx="152" cy="116" rx="16" ry="12" fill="#030407" transform="rotate(8 152 116)" />
+            {/* Piercing pinpoint white-crimson pupils */}
+            <circle cx="109" cy="116" r="2.6" fill="#ff3b4e" />
+            <circle cx="109" cy="116" r="1.2" fill="#ffffff" />
+            <circle cx="151" cy="116" r="2.6" fill="#ff3b4e" />
+            <circle cx="151" cy="116" r="1.2" fill="#ffffff" />
+            {/* Sunken cheekbone shadows & screaming hollow jaw */}
+            <path d="M95 138 Q108 148 112 168 M165 138 Q152 148 148 168" stroke="#1e293b" strokeWidth="4" fill="none" opacity="0.7" />
+            <ellipse cx="130" cy="162" rx="12" ry="22" fill="#020306" />
+            {/* Outstretched clawed shadow hands */}
+            <path d="M46 196 L18 148 L26 144 L48 176 L34 134 L42 132 L58 172 L52 128 L60 128 L68 188 Z" fill="#07090e" />
+            <path d="M214 196 L242 148 L234 144 L212 176 L226 134 L218 132 L202 172 L208 128 L200 128 L192 188 Z" fill="#07090e" />
+          </svg>
+          {illusionMsg && <p>{illusionMsg}</p>}
+        </div>
+      )}
+
+      {/* Effortless Bottom-Left 3D Exploration + Smart Grab (`✋`) Controls */}
       <div
         style={{
           position: 'absolute',
@@ -809,6 +1022,16 @@ export default function HorrorGift({ state, onChange }) {
         >
           ↻
         </button>
+        {nearInteractable && (
+          <button
+            type="button"
+            className="chip-btn active"
+            aria-label="Interact with nearby object"
+            onClick={() => interactCallbackRef.current?.()}
+          >
+            ✋
+          </button>
+        )}
         {stage === 'chase' && (
           <button
             type="button"

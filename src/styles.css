@@ -2290,3 +2290,50 @@ button {
   border-radius: 50%;
   background: #8a6220;
 }
+
+.horror-apparition-svg {
+  width: min(300px, 75vw);
+  height: auto;
+  filter: drop-shadow(0 0 36px rgba(185, 28, 28, 0.35));
+  animation: ghostLunge 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.horror-flicker {
+  animation: horrorStrobe 0.22s steps(2) 5;
+}
+
+@keyframes ghostLunge {
+  from { transform: scale(0.55) translateY(25px); opacity: 0.2; }
+  to { transform: scale(1.16) translateY(-8px); opacity: 1; }
+}
+
+@keyframes horrorStrobe {
+  0%, 100% { background: radial-gradient(circle, rgba(16, 22, 36, 0.94) 0%, rgba(2, 3, 7, 0.98) 100%); }
+  50% { background: radial-gradient(circle, rgba(110, 16, 24, 0.65) 0%, rgba(4, 6, 12, 0.95) 100%); }
+}
+
+/* Finale bottom-aligned card so Santa flying off on his reindeer sleigh stays clearly visible */
+.finale-overlay.bottom-aligned {
+  align-items: flex-end;
+  padding-bottom: 72px;
+}
+
+.finale-card.compact {
+  width: min(640px, 94vw);
+  padding: 20px 24px;
+  background: rgba(8, 15, 29, 0.58);
+}
+
+.finale-card.compact .finale-line {
+  margin: 8px 0;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
+
+.finale-card.compact .finale-line.primary {
+  font-size: clamp(1.12rem, 2.3vw, 1.45rem);
+}
+
+.finale-card.compact .finale-signoff {
+  margin: 10px 0 14px;
+  font-size: 30px;
+}

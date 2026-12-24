@@ -150,7 +150,7 @@ export default function App() {
         />
       );
     }
-    return <FinaleScene onRestart={handleRestart} />;
+    return <FinaleScene muted={muted} onRestart={handleRestart} />;
   };
 
   const showNavBar = screenIndex > 0;

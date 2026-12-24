@@ -15,8 +15,8 @@ export const LETTER_PARAGRAPHS = [
   "I'm really sorry ki main abhi bhi unintentionally aapko hurt kar deti hoon. I never mean to do that, and I never want my actions to make you feel otherwise. Maybe I haven't been very good at expressing how much you mean to me, aur shayad isi wajah se aapko bahut kuch sehna bhi pada. But please know that I genuinely respect you, value you and care about you a lot.",
   "Aap mere liye bahut important ho, Ashu, and I don't think I've ever properly made you realise that. Main aapke liye hamesha achha hi chahti hoon. Aapki happiness, your dreams, your achievements everything matters to me. And all those plans we've made together, I still want to do them. I haven't stopped wanting those little things we once talked about.",
   "And there's something else I really wish for. I hope humara bond phir se pehle jaisa ho jaaye. Not forcefully, not because we have to, but naturally. I miss those random conversations, din se raat tk baatien stupid jokes, ek dusre ki khinchai, padhai-likhai, sharing random things and talking about absolutely nothing. I miss how we used to talk about everything without even thinking twice.",
-  "I really hope ek din hum phir se waise hi baatein kar paayein. I know there's no possibility but , if things can become same again, but if there's a possibility, I'd genuinely love that.",
-  "And one thing I want you to know is that I'll always wish the best for you. I know life changes, people change and things don't always go according to our plans. If someday someone special comes into your life, I hope you feel comfortable enough to share that with me too. I'd genuinely want to know.",
+  "I really hope ek din hum phir se waise hi baatein kar paayein. I know there's no possibility but , if things can become same again, but if there's a possibility, ...",
+  "And one thing I want you to know is that I'll always wish the best for you. I know life changes, people change and things don't always go according to our plans.",
   "I don't want to force anything or expect anything from you. I just don't want the bond we've built and everything we've shared to become meaningless.",
   "Maybe I don't express things properly, maybe my actions don't always reflect what I feel, but you have genuinely made a difference in my life. And I'll always be grateful for that, Ashu.",
   "I hope this Christmas brings you happiness, peace, success and everything you've been wishing for.",
@@ -363,9 +363,8 @@ export default function LetterScene({
                         el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                       }
                     }}
-                    className={`letter-para ${idx === 0 || idx === LETTER_PARAGRAPHS.length - 1 ? 'salutation' : ''} ${
-                      activePara === idx ? 'is-speaking' : ''
-                    }`}
+                    className={`letter-para ${idx === 0 || idx === LETTER_PARAGRAPHS.length - 1 ? 'salutation' : ''} ${activePara === idx ? 'is-speaking' : ''
+                      }`}
                   >
                     {para}
                   </p>
