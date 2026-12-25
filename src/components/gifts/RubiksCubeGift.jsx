@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { audioEngine } from '../../utils/audioEngine';
+import { updateResponsiveCamera } from '../../three/responsiveCamera';
 
 const PUZZLE_TYPES = [
   { id: '2x2', label: '2×2 Cube', size: 2 },
@@ -171,10 +172,16 @@ export default function RubiksCubeGift({ state, onChange }) {
     busyRef.current = false;
     setBusy(false);
 
+    const cfg = PUZZLE_TYPES.find((p) => p.id === puzzleType) || PUZZLE_TYPES[1];
+    const isPyra = puzzleType === 'pyraminx';
+    const N = cfg.size;
+    const spacing = 2.85 / N;
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#111a28');
 
     const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 40);
+    updateResponsiveCamera(camera, container, 40, 60);
     camera.position.set(4.5, 3.6, 5.1);
     camera.lookAt(0, 0, 0);
 
@@ -197,7 +204,6 @@ export default function RubiksCubeGift({ state, onChange }) {
     // Clean, steady isometric angle (no auto-rotation)
     puzzleRoot.rotation.set(0.14, isPyra ? -0.32 : -0.42, 0);
     scene.add(puzzleRoot);
-    const puzzleRootRef = puzzleRoot;
 
     const pivot = new THREE.Group();
     puzzleRoot.add(pivot);
@@ -213,10 +219,6 @@ export default function RubiksCubeGift({ state, onChange }) {
     };
 
     const pieces = [];
-    const cfg = PUZZLE_TYPES.find((p) => p.id === puzzleType) || PUZZLE_TYPES[1];
-    const isPyra = puzzleType === 'pyraminx';
-    const N = cfg.size;
-    const spacing = 2.85 / N;
 
     if (isPyra) {
       const pyraFaceMats = [
@@ -447,8 +449,7 @@ export default function RubiksCubeGift({ state, onChange }) {
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
+      updateResponsiveCamera(camera, container, 40, 60);
       renderer.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener('resize', onResize);

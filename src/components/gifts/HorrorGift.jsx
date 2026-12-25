@@ -156,14 +156,19 @@ export default function HorrorGift({ state, onChange }) {
     });
   };
 
+  const chitTimerRef = useRef(0);
+
   const unlockChit = (chitNum) => {
     const pr = progressRef.current;
     if (chitNum > pr.chitsFound) {
       pr.chitsFound = chitNum;
+      pr.noteDismissed = true;
+      setShowOpeningNote(false);
       setChitsFound(chitNum);
       audioEngine.playHorrorCue('clue');
       setActiveChitBanner(CHITS[chitNum - 1]);
-      window.setTimeout(() => setActiveChitBanner(null), 4800);
+      window.clearTimeout(chitTimerRef.current);
+      chitTimerRef.current = window.setTimeout(() => setActiveChitBanner(null), 6200);
       saveProgress();
     }
   };
@@ -860,6 +865,21 @@ export default function HorrorGift({ state, onChange }) {
       return typeof v === 'number' ? v : 0;
     }
 
+    const isEligible = (id, pr) => {
+      if (id === 'painting') return !pr.paintingSlid;
+      if (id === 'rug') return !pr.rugPulled;
+      if (id === 'key') return pr.rugPulled && !pr.hasKey;
+      if (id === 'musicBox') return pr.hasKey && !pr.musicBoxOpen;
+      if (id === 'boneCrate1') return !pr.crate1Open;
+      if (id === 'boneCrate2') return pr.booksSolved && !pr.crate2Open;
+      if (id === 'illusionPortal') return pr.musicBoxOpen && !pr.illusionBroken && !pr.booksSolved;
+      if (id === 'book') return pr.musicBoxOpen && !pr.booksSolved;
+      if (id === 'clock') return pr.booksSolved && pr.clockStep < 3;
+      if (id === 'mirror') return pr.booksSolved && pr.mirrorWipes < 3;
+      if (id === 'tumbler') return pr.clockStep === 3 && pr.mirrorWipes >= 3;
+      return false;
+    };
+
     interactCallbackRef.current = () => {
       if (nearRef.current) {
         handleInteract(nearRef.current.id, nearRef.current.payload);
@@ -881,19 +901,26 @@ export default function HorrorGift({ state, onChange }) {
     const onUp = (e) => {
       if (!dragging) return;
       dragging = false;
-      if (dragDist < 12) {
+      if (dragDist < 18) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
         const hits = raycaster.intersectObjects(clickables, true);
-        if (hits.length > 0 && hits[0].object.userData.interactId) {
-          handleInteract(hits[0].object.userData.interactId, hits[0].object.userData.payload);
+        const pr = progressRef.current;
+        const hit = hits.find((h) => h.object.userData.interactId && isEligible(h.object.userData.interactId, pr));
+        if (hit) {
+          handleInteract(hit.object.userData.interactId, hit.object.userData.payload);
         }
       }
     };
+    const onCancel = () => {
+      dragging = false;
+    };
 
+    renderer.domElement.style.touchAction = 'none';
     renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointercancel', onCancel);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
 
@@ -1045,17 +1072,7 @@ export default function HorrorGift({ state, onChange }) {
       let bestDist = 4.5;
       if (stageRef.current === 'explore') {
         interactSpots.forEach((sp) => {
-          if (sp.id === 'painting' && pr.paintingSlid) return;
-          if (sp.id === 'rug' && pr.rugPulled) return;
-          if (sp.id === 'key' && (!pr.rugPulled || pr.hasKey)) return;
-          if (sp.id === 'musicBox' && (!pr.hasKey || pr.musicBoxOpen)) return;
-          if (sp.id === 'boneCrate1' && pr.crate1Open) return;
-          if (sp.id === 'boneCrate2' && (!pr.booksSolved || pr.crate2Open)) return;
-          if (sp.id === 'illusionPortal' && (!pr.musicBoxOpen || pr.illusionBroken || pr.booksSolved)) return;
-          if (sp.id === 'book' && (!pr.musicBoxOpen || pr.booksSolved)) return;
-          if (sp.id === 'clock' && (!pr.booksSolved || pr.clockStep >= 3)) return;
-          if (sp.id === 'mirror' && (!pr.booksSolved || pr.mirrorWipes >= 3)) return;
-          if (sp.id === 'tumbler' && (pr.clockStep < 3 || pr.mirrorWipes < 3)) return;
+          if (!isEligible(sp.id, pr)) return;
           const d = Math.hypot(sp.pos.x - p.x, sp.pos.z - p.z);
           if (d < bestDist) {
             bestDist = d;
@@ -1158,6 +1175,7 @@ export default function HorrorGift({ state, onChange }) {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('pointercancel', onCancel);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKeyDown);
